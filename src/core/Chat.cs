@@ -17,7 +17,7 @@ namespace IXC {
   public class ChatMsg {
     public string Platform, Id, UserId = "", Name, Login, Color, Avatar, Text = "", Kind = "chat", Amount = "", Via = "ixc"; public bool Echo;
     public List<string> Badges = new List<string>(); public List<Dictionary<string, object>> Parts = new List<Dictionary<string, object>>();
-    public bool Broadcaster, Mod, Vip, Sub, FirstTime, Me, Test, Old; public bool? Follower;
+    public bool Broadcaster, Mod, Vip, Sub, FirstTime, Me, Test, Old, Paid; public bool? Follower;
     public DateTime At = DateTime.Now; public List<string> Flags = new List<string>(); public bool Hidden, NoTts;
     // emote positions (code points) for TTS cleanup, and the names of emotes in the text
     public List<KeyValuePair<int, int>> EmoteSpans = new List<KeyValuePair<int, int>>(); public HashSet<string> EmoteNames = new HashSet<string>(StringComparer.Ordinal);
@@ -156,7 +156,7 @@ namespace IXC {
       cm.Login = cm.Login ?? cm.Name.ToLowerInvariant(); return cm; }
     public static void OnWs(Client c, string type, Dictionary<string, object> msg) {
       if (type == "hello" && c.Topics.Contains("chat")) { Hub.Send(c, J.D("type", "chat.history", "messages", HistoryView())); Hub.Send(c, J.D("type", "chat.status", "platforms", Platforms.StatusAll())); }
-      if (type == "hello" && c.Topics.Contains("alerts")) Hub.Send(c, J.D("type", "alerts.recent", "alerts", RecentAlerts(10)));
+      if (type == "hello" && c.Topics.Contains("alerts")) Hub.Send(c, c.Remote ? J.D("type", "alerts.recent", "alerts", RecentAlerts(50), "rewards", Rewards.RecentList()) : J.D("type", "alerts.recent", "alerts", RecentAlerts(10)));
       else if (type == "chat.send") { var id = J.Str(msg, "reqId", ""); Send(J.Str(msg, "platform", "all"), J.Str(msg, "message", "")).ContinueWith(r => Hub.Send(c, J.D("type", "chat.sent", "reqId", id, "results", r.IsFaulted ? new List<Dictionary<string, object>>() : r.Result))); }
       else if (type == "chat.suggest") { Suggest().ContinueWith(r => { if (r.IsFaulted) return; var d = new Dictionary<string, object>(r.Result); d["type"] = "chat.suggest"; Hub.Send(c, d); }); }
       else if (type == "chat.reconnect") Platforms.ReconnectAll(); }

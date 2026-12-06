@@ -168,7 +168,8 @@ namespace IXC {
     // !ttsvoice: no name lists the voices, a name (or part of its label) picks one
     static string Voice(string args, string resp, ChatMsg m, string b) {
       var all = Tts.Voices(); var a = (args ?? "").Trim().ToLowerInvariant();
-      if (a.Length == 0) { var s = "Voices: " + string.Join(" ", all.Keys); return s.Length > 400 ? s.Substring(0, s.LastIndexOf(' ', 397)) + " ..." : s; }
+      if (a.Length == 0) { var own = all.Values.Where(v => v.Kind != "app" && v.Kind != "elevenlabs").Select(v => v.Key).ToList(); int more = all.Count - own.Count;
+        var s = "Voices: " + string.Join(" ", own); s = s.Length > 360 ? s.Substring(0, s.LastIndexOf(' ', 357)) + " ..." : s; return more > 0 ? s + " (+" + more + " more: !ttsvoice name)" : s; }
       var hit = all.Values.FirstOrDefault(v => v.Key.ToLowerInvariant() == a) ?? all.Values.FirstOrDefault(v => (v.Label ?? "").ToLowerInvariant().Contains(a));
       if (hit == null) return "No voice called " + a + " - !ttsvoice lists them";
       var err = Settings.Set("tts.voice", hit.Key); if (err != null) return err;

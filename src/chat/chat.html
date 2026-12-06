@@ -105,11 +105,11 @@
     const order = ['twitch', 'kick', 'youtube', 'rumble'];
     let h = order.filter(p => plats[p] && plats[p].configured).map(p => { const s = plats[p]; const v = viewers && viewers.platforms && viewers.platforms[p];
       // three separate facts: connection (dot + word when not connected), channel live or not, and when the last chat message arrived
-      const conn = s.state === 'connected' ? '' : `<span class="tiny">${esc(s.state === 'unavailable' ? 'waiting for a live chat' : (UI.STATE[s.state] || s.state))}</span>`;
+      const shown = UI.platState(s); const conn = shown === 'connected' ? '' : `<span class="tiny">${esc(UI.platLabel(s).toLowerCase())}</span>`;
       const live = v && v.state === 'live' ? `<b>${UI.num(v.count)}</b> <span class="tiny">live</span>` : v && v.state === 'offline' ? '<span class="tiny">not live</span>' : '';
       const last = s.state === 'connected' ? `<span class="tiny" title="Time of the last chat message received from ${esc(P[p].name)}">${s.lastMessage ? 'msg ' + ago(s.lastMessage) : 'no msgs yet'}</span>` : '';
       const n = [conn, live, last].filter(Boolean).join(' · ');
-      return `<span class="chip st-${esc(s.state)} ${hideP.has(p) ? 'hide' : ''}" data-p="${p}" title="${esc(P[p].name + ': ' + (UI.STATE[s.state] || s.state) + (s.detail ? ' - ' + s.detail : '') + (s.canSend ? '' : '\n' + (s.sendNote || '')))} (click: show/hide here)"><i></i>${P[p].name} ${n}</span>`; }).join('');
+      return `<span class="chip st-${esc(shown)} ${hideP.has(p) ? 'hide' : ''}" data-p="${p}" title="${esc(P[p].name + ': ' + UI.platLabel(s) + (s.detail ? ' - ' + s.detail : '') + (s.canSend ? '' : '\n' + (s.sendNote || '')))} (click: show/hide here)"><i></i>${P[p].name} ${n}</span>`; }).join('');
     if (!h) h = '<span class="muted small">No platform connected yet - <a href="#" id="setupLink">connect your accounts</a></span>';
     // always visible: viewers right now (all platforms) and how many people wrote in chat in the last 10 minutes
     const tot = viewers && viewers.total != null ? `<span class="chip total" id="vTot" title="Watching now on all platforms${viewers.partial ? ' (some platforms have no number right now)' : ''}">👁 <b>${UI.num(viewers.total)}</b>${viewers.partial ? '*' : ''} watching</span>`

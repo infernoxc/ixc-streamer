@@ -4,11 +4,17 @@
 # Copyright (c) 2026 Ishan (InFerNoxC) - MIT License
 #   .\scripts\install.ps1                 install / update / repair
 #   .\scripts\install.ps1 -NoObs          don't touch OBS's settings          -NoStartup   don't start IXC with Windows
+#   .\scripts\install.ps1 -StreamerBot    optional: install into "C:\Stream Files" and also set up Streamer.bot
+#   .\scripts\install.ps1 -Plugins all    optional: also install OBS plugins (or a list of ids, see install-obs-plugins.ps1)
 #   .\scripts\install.ps1 -NoStart        install only                         -Report <file>  write the result as JSON (for the setup program)
-param([switch]$NoObs, [switch]$NoStartup, [switch]$NoStart, [switch]$Desktop, [string]$Report = '')
+param([switch]$NoObs, [switch]$NoStartup, [switch]$NoStart, [switch]$Desktop, [switch]$StreamerBot, [string]$StreamRoot = '', [string]$Plugins = '', [string]$Report = '')
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path (Split-Path $MyInvocation.MyCommand.Path)
-$dest = Join-Path $env:LOCALAPPDATA 'IXC-OBS'; $app = Join-Path $dest 'app'; $new = "$app.new"; $prev = "$app.prev"
+. (Join-Path $repo 'scripts\ixc-home.ps1')
+$classic = Get-IxcClassicHome; $old = Get-IxcHome; $dest = $old
+if ($StreamerBot -and $old -eq $classic) { if (-not $StreamRoot) { $StreamRoot = "$env:SystemDrive\Stream Files" }; $dest = Join-Path $StreamRoot 'IXC Streamer' }
+$moving = $dest -ne $old
+$app = Join-Path $dest 'app'; $new = "$app.new"; $prev = "$app.prev"
 $version = if (Test-Path "$repo\VERSION") { (Get-Content "$repo\VERSION" -TotalCount 1).Trim() } else { '0.0.0' }
 $steps = New-Object System.Collections.ArrayList; $warnings = New-Object System.Collections.ArrayList
 function Step($t) { [void]$steps.Add($t); Write-Host "  $t" }
@@ -30,10 +36,24 @@ Step ("OBS Studio: " + $(if ($obsRunning) { 'open' } elseif ($obsUsed) { 'found'
 if (Get-Process 'Streamer.bot' -EA SilentlyContinue) { Step 'Streamer.bot: running (optional - IXC uses it when it is there)' }
 
 # 2. stop the running IXC (it saves your settings and queue first) and older versions' helpers
+function Stop-IxcIn($folder) {
+  if (Test-Path "$folder\app\stop.ps1") { & powershell -NoProfile -ExecutionPolicy Bypass -File "$folder\app\stop.ps1" | Out-Null }
+  Get-CimInstance Win32_Process -Filter "Name='ixc-core.exe' OR Name='cloudflared.exe'" | ? { $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$folder\", [StringComparison]::OrdinalIgnoreCase) } | % { Stop-Process -Id $_.ProcessId -Force -EA SilentlyContinue } }
+if ($moving) {
+  if ((Test-Path -LiteralPath $dest) -and @(Get-ChildItem -LiteralPath $dest -Force).Count -and -not (Test-Path -LiteralPath "$dest\ixc.home")) { throw "$dest already has other files in it - move them away, then install again." }
+  $newRoot = -not (Test-Path -LiteralPath $StreamRoot); $newDest = -not (Test-Path -LiteralPath $dest)
+  New-Item -ItemType Directory -Force $dest | Out-Null
+  if ($newRoot) { Protect-IxcFolder $StreamRoot }
+  if ($newDest) { Protect-IxcFolder $dest }
+  [IO.File]::WriteAllText("$dest\ixc.home", "IXC keeps its settings in this folder.`r`n")
+  Stop-IxcIn $old }
 New-Item -ItemType Directory -Force $dest | Out-Null
-if (Test-Path "$app\stop.ps1") { & powershell -NoProfile -ExecutionPolicy Bypass -File "$app\stop.ps1" | Out-Null }
-Get-CimInstance Win32_Process -Filter "Name='ixc-core.exe' OR Name='cloudflared.exe'" | ? { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($dest, [StringComparison]::OrdinalIgnoreCase) } | % { Stop-Process -Id $_.ProcessId -Force -EA SilentlyContinue }
+Stop-IxcIn $dest
 Start-Sleep -Milliseconds 500
+# moving to the new folder: copy settings, sign-ins, queue and backups. The old copies stay where they are.
+if ($moving -and (Test-Path "$old\config.json") -and -not (Test-Path "$dest\config.json")) {
+  Get-ChildItem -LiteralPath $old -Force | ? { @('app', 'app.prev', 'app.new', 'app.failed', 'setup', 'bin', 'updates', 'home.txt', 'ixc.home') -notcontains $_.Name } | % { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }
+  Step "copied your settings into $dest" }
 
 # 3. back up your settings, sign-ins, phones and queue
 $bk = Join-Path $dest 'backups'; New-Item -ItemType Directory -Force $bk | Out-Null
@@ -49,6 +69,7 @@ Copy-Item "$repo\src\core\*" "$new\core\" -Recurse
 Set-Content "$new\core\VERSION" $version
 Copy-Item "$repo\src\start.ps1", "$repo\src\stop.ps1" $new
 Get-ChildItem "$repo\scripts" -Filter *.ps1 | Copy-Item -Destination "$new\scripts\"
+if ($dest -ne $classic -and -not (Test-Path -LiteralPath "$dest\ixc.home")) { [IO.File]::WriteAllText("$dest\ixc.home", "IXC keeps its settings in this folder.`r`n") }
 Get-ChildItem $new -Recurse -File | Unblock-File -EA SilentlyContinue   # files from a downloaded zip are marked "from the internet"
 if (-not (Test-Path "$new\core\ixc-core.exe")) {   # installing from source: build it with the compiler that ships with Windows
   & powershell -NoProfile -ExecutionPolicy Bypass -File "$new\core\build-core.ps1" -Out "$new\core\ixc-core.exe" | Out-Null
@@ -62,16 +83,19 @@ Step "installed IXC $version"
 
 # 5. start with Windows (Task Scheduler, this user only; no PowerShell window) + Start menu
 $exe = Join-Path $app 'core\ixc-core.exe'
-Unregister-ScheduledTask -TaskName 'IXC for OBS' -Confirm:$false -EA SilentlyContinue
-$startupLnk = "$([Environment]::GetFolderPath('Startup'))\IXC for OBS.lnk"; if (Test-Path $startupLnk) { Remove-Item -LiteralPath $startupLnk -Force }
+function Register-Startup($exe) {
+  Unregister-ScheduledTask -TaskName 'IXC for OBS' -Confirm:$false -EA SilentlyContinue
+  $startupLnk = "$([Environment]::GetFolderPath('Startup'))\IXC for OBS.lnk"; if (Test-Path $startupLnk) { Remove-Item -LiteralPath $startupLnk -Force }
+  if (-not $NoStartup) {
+    # --background: at sign-in only the tray starts; IXC itself starts when OBS opens (unless 'Start and stop with OBS' is off)
+    $act = New-ScheduledTaskAction -Execute $exe -Argument '--background' -WorkingDirectory (Split-Path $exe)
+    $trg = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"; $trg.Delay = 'PT10S'
+    $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+    try { Register-ScheduledTask -TaskName 'IXC for OBS' -Action $act -Trigger $trg -Settings $set -Principal (New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited) -Force | Out-Null; Step 'starts with Windows' }
+    catch { $sc = $ws.CreateShortcut($startupLnk); $sc.TargetPath = $exe; $sc.Arguments = '--background'; $sc.WorkingDirectory = (Split-Path $exe); $sc.Save(); Step 'starts with Windows (Startup folder)' } }
+}
 $ws = New-Object -ComObject WScript.Shell
-if (-not $NoStartup) {
-  # --background: at sign-in only the tray starts; IXC itself starts when OBS opens (unless 'Start and stop with OBS' is off)
-  $act = New-ScheduledTaskAction -Execute $exe -Argument '--background' -WorkingDirectory (Split-Path $exe)
-  $trg = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"; $trg.Delay = 'PT10S'
-  $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
-  try { Register-ScheduledTask -TaskName 'IXC for OBS' -Action $act -Trigger $trg -Settings $set -Principal (New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited) -Force | Out-Null; Step 'starts with Windows' }
-  catch { $sc = $ws.CreateShortcut($startupLnk); $sc.TargetPath = $exe; $sc.Arguments = '--background'; $sc.WorkingDirectory = (Split-Path $exe); $sc.Save(); Step 'starts with Windows (Startup folder)' } }
+Register-Startup $exe
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'IXC for OBS'
 if (Test-Path $menu) { Remove-Item -LiteralPath $menu -Recurse -Force }
 New-Item -ItemType Directory -Force $menu | Out-Null
@@ -97,6 +121,9 @@ if (-not $NoStart) {
       if (Alive) { $gone = 0 } elseif (++$gone -ge 10) { break } } }   # not running for 5 s: it stopped, don't wait any longer
   if (-not $ok) {
     $log = Join-Path $dest 'logs\app.log'; if (Test-Path $log) { Write-Host '  last lines of the IXC log:'; Get-Content $log -Tail 15 | % { Write-Host "    $_" } }
+    if ($moving -and (Test-Path "$old\app\core\ixc-core.exe")) {
+      Stop-IxcIn $dest; Register-Startup "$old\app\core\ixc-core.exe"; Start-Process "$old\app\core\ixc-core.exe"
+      throw "IXC didn't start in $dest, so your previous copy was started again. See $log" }
     if (Test-Path $prev) {
       Get-CimInstance Win32_Process -Filter "Name='ixc-core.exe'" | ? { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($dest, [StringComparison]::OrdinalIgnoreCase) } | % { Stop-Process -Id $_.ProcessId -Force -EA SilentlyContinue }
       Start-Sleep -Milliseconds 800; Rename-Item -LiteralPath $app -NewName 'app.failed'; Rename-Item -LiteralPath $prev -NewName (Split-Path $app -Leaf); Start-Process (Join-Path $app 'core\ixc-core.exe')
@@ -110,5 +137,40 @@ if (-not $NoStart) {
     elseif (-not $obsUsed) { Warn 'Open OBS once after installing it - IXC then sets itself up (IXC > System check).' }
     else { foreach ($a in 'obs.websocket', 'obs.docks') { try { $r = Invoke-RestMethod -Method Post "http://127.0.0.1:$port/api/repair" -Body (@{ action = $a } | ConvertTo-Json) -ContentType 'application/json' -TimeoutSec 15; if ($r.ok) { Step $r.message } else { Warn $r.error } } catch { Warn "OBS step ${a}: $($_.Exception.Message)" } } } }
 }
+if ($dest -ne $classic) { New-Item -ItemType Directory -Force $classic | Out-Null; [IO.File]::WriteAllText("$classic\home.txt", $dest) }
+if ($moving -and (Test-Path "$old\app")) { Remove-Item -LiteralPath "$old\app" -Recurse -Force -EA SilentlyContinue }   # old program files only; old settings stay
+# 8. optional: Streamer.bot, next to IXC. A problem here never undoes the IXC installation.
+if ($StreamerBot) {
+  try {
+    $sbTarget = Join-Path (Split-Path $dest) 'Streamer.bot'; $newSb = -not (Test-Path -LiteralPath $sbTarget)
+    $known = ''; try { $known = "$((Get-Content -Raw -LiteralPath "$dest\config.json" | ConvertFrom-Json).platforms.streamerbot.exePath)" } catch { }
+    $sb = & "$app\scripts\setup-streamerbot.ps1" -Target $sbTarget -Known $known
+    if ($newSb -and (Test-Path -LiteralPath $sbTarget)) { Protect-IxcFolder $sbTarget }
+    foreach ($n in $sb.notes) { [void]$steps.Add($n) }
+    switch ($sb.websocket) {
+      'close-it-first'  { Warn 'Streamer.bot is open: close it (File > Exit), then run this setup again with Streamer.bot ticked.' }
+      'needs-first-run' { Warn 'Streamer.bot has not saved its settings yet: open it once, close it (File > Exit), then run this setup again.' }
+      'unknown-format'  { Warn "Streamer.bot's settings look different from what IXC knows, so they were not changed. Follow docs\FIRST-TIME-SETUP.md part 3.6." } }
+    if ($NoStart) { Warn 'IXC was not started, so it is not linked to Streamer.bot yet.' }
+    else {
+      $body = @{ exePath = $sb.exe; launch = 'withIxc'; mode = 'auto' } | ConvertTo-Json
+      [void](Invoke-RestMethod -Method Post "http://127.0.0.1:$port/api/streamerbot/config" -Body $body -ContentType 'application/json' -TimeoutSec 15)
+      if ($sb.websocket -eq 'ready') {
+        try { [void](Invoke-RestMethod -Method Post "http://127.0.0.1:$port/api/streamerbot/start" -Body '{}' -ContentType 'application/json' -TimeoutSec 20) } catch { }
+        $t = $null; for ($i = 0; $i -lt 15; $i++) { Start-Sleep -Seconds 2; try { $t = Invoke-RestMethod -Method Post "http://127.0.0.1:$port/api/streamerbot/test" -Body '{}' -ContentType 'application/json' -TimeoutSec 15 } catch { }; if ($t -and $t.ok) { break } }
+        if ($t -and $t.ok) { Step 'IXC is connected to Streamer.bot (tested)' } else { Warn "IXC could not confirm the Streamer.bot connection yet: $(if ($t) { $t.error }) Check IXC > Streamer.bot > Test connection." } } }
+    switch ($sb.obs) {
+      'added'       { Step 'OBS is added to Streamer.bot (it connects when both are open)' }
+      'already-set' { Step 'Streamer.bot already has an OBS connection - left as it is' }
+      default       { Warn 'Add OBS inside Streamer.bot yourself: Stream Apps > OBS (docs\FIRST-TIME-SETUP.md part 3.5).' } }
+    Warn 'Still to do by hand in Streamer.bot: sign in on Platforms (docs\FIRST-TIME-SETUP.md part 3.2).'
+  } catch { Warn "Streamer.bot setup did not finish: $($_.Exception.Message) IXC itself is installed and works without it." } }
+# 9. optional: OBS plugins from their authors. A problem here never undoes the IXC installation.
+if ($Plugins) {
+  try {
+    $pl = & "$app\scripts\install-obs-plugins.ps1" -Plugins $Plugins
+    foreach ($n in $pl.notes) { if ($n -match 'was not installed|were not installed|unknown plugin') { Warn $n } else { [void]$steps.Add($n) } }
+    if ($pl.installed.Count) { Step $(if ($obsRunning) { 'Close and reopen OBS to load the new plugins' } else { 'The new plugins load the next time OBS starts' }) }
+  } catch { Warn "OBS plugin setup did not finish: $($_.Exception.Message) IXC itself is installed and works without them." } }
 if (Test-Path $prev) { Remove-Item -LiteralPath $prev -Recurse -Force -EA SilentlyContinue }
 Finish $true "IXC $version is installed. Open it from the tray (bottom right) or the Start menu."

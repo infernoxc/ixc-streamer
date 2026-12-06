@@ -19,13 +19,16 @@ namespace IXC {
     public static void Handle(ChatMsg m, string args) {
       if (!Settings.Bool("songRequests.enabled")) { Result(m, false, "song requests are turned off"); if ((DateTime.Now - lastOffNote).TotalSeconds > 120) { lastOffNote = DateTime.Now; No(m, "song requests are turned off right now"); } return; }
       if (!Settings.List("songRequests.platforms").Contains(m.Platform)) { Result(m, false, "song requests are off on " + m.Platform); return; }
-      var why = Perm.Check(m, Settings.Str("songRequests.permission")); if (why != null) { No(m, "song requests are for " + why.Replace(" only", "")); return; }
+      // "channel points only": whatever is ticked, the typed command is just for the streamer and moderators; everyone else redeems the reward
+      if (!m.Paid && Settings.Bool("songRequests.pointsOnly") && !m.Broadcaster && !m.Mod) { No(m, PointsNote(m.Platform)); return; }
+      // a channel point claim is paid for: who may use the chat command doesn't apply to it
+      if (!m.Paid) { var why = Refusal(m); if (why != null) { var r = RewardFor(m.Platform); No(m, "song requests are for " + why.Replace(" only", "") + (r == null ? "" : " - or use the \"" + r + "\" channel points reward")); return; } }
       if (args.Length == 0) { No(m, "type a song name or a YouTube link after " + Settings.List("songRequests.commands").FirstOrDefault()); return; }
       bool staff = m.Mod || m.Broadcaster; var now = DateTime.Now;
       if (!staff) {
         int days = Settings.Int("songRequests.minAccountAgeDays");
         if (days > 0 && m.Platform == "twitch") { var created = Platforms.Twitch.AccountCreated(m.UserId); if (created != null && (DateTime.UtcNow - created.Value).TotalDays < days) { No(m, "your account must be at least " + days + " days old to request songs"); return; } }
-        lock (last) {
+        if (!m.Paid) lock (last) {   // no cooldown for paid requests: on Kick a refused claim can't be given back
           DateTime t; int cd = Settings.Int("songRequests.cooldownSec"), ucd = Settings.Int("songRequests.userCooldownSec");
           if (cd > 0 && (now - lastAny).TotalSeconds < cd) { No(m, "please wait " + (int)Math.Ceiling(cd - (now - lastAny).TotalSeconds) + " s before the next request"); return; }
           if (ucd > 0 && last.TryGetValue(m.Key, out t) && (now - t).TotalSeconds < ucd) { No(m, "you can request again in " + (int)Math.Ceiling(ucd - (now - t).TotalSeconds) + " s"); return; } }
@@ -39,6 +42,22 @@ namespace IXC {
       if (isLink && Regex.IsMatch(args, "[?&]v=[\\w-]{11}|youtu\\.be/[\\w-]{11}") && args.Contains("list=")) args = Regex.Replace(args, "[?&]list=[\\w-]+", "");
       lock (last) { last[m.Key] = now; lastAny = now; }
       Task.Run(() => { try { Process(m, args, staff); } catch (Exception e) { Log.Err("music", "song request: " + e.Message); No(m, "couldn't add that song right now"); } }); }
+    // null = this chatter may use the song request command
+    static string Refusal(ChatMsg m) {
+      var who = Settings.List("songRequests.who");
+      if (who.Count == 0) return Perm.Check(m, Settings.Str("songRequests.permission"));
+      if (m.Broadcaster || who.Contains("everyone") || (m.Mod && who.Contains("moderator")) || (m.Vip && who.Contains("vip")) || (m.Sub && who.Contains("subscriber"))) return null;
+      if (who.Contains("follower")) return Perm.Check(m, "follower");
+      var names = new[] { "subscriber", "vip", "moderator" }.Where(who.Contains).Select(x => x == "vip" ? "VIPs" : x + "s").ToList();
+      return names.Count == 0 ? "the streamer only" : string.Join(" and ", names) + " only"; }
+    static string PointsNote(string platform) {
+      if (!Rewards.Plats.Contains(platform)) return "song requests need channel points, which only Twitch and Kick have";
+      var r = RewardFor(platform);
+      return r == null ? "song requests need channel points, and no song reward is set up here yet" : "song requests need channel points - redeem the \"" + r + "\" reward"; }
+    static string RewardFor(string platform) {
+      if (!Settings.Bool("rewards.on")) return null;
+      var d = Rewards.List().FirstOrDefault(x => J.Str(x, "action", "") == "songrequest" && J.Bool(x, "enabled", true) && J.List(x, "platforms").Contains(platform));
+      return d == null ? null : J.Str(d, "title", ""); }
     static void Process(ChatMsg m, string args, bool staff) {
       var r = Music.Resolve(args);
       if (!J.Bool(r, "ok", false)) { No(m, Short(J.Str(r, "error", "couldn't find that song"))); return; }

@@ -113,22 +113,26 @@ namespace IXC {
       var m = Regex.Match(File.ReadAllText(f), "(?m)^ExtraBrowserDocks=(.*)$"); if (!m.Success) return r;
       var arr = J.ParseAny(m.Groups[1].Value.Trim()) as object[]; if (arr != null) foreach (var o in arr) { var d = o as Dictionary<string, object>; if (d != null) r.Add(J.Str(d, "title", "")); }
       return r; }
-    public static string AddDocks(IEnumerable<string> apps) {
+    // IXC has ONE panel in OBS ("IXC": chat, music and everything else are tabs inside it). The separate panels older versions added
+    // are taken out; panels with any other name are the user's own and are never touched.
+    public static readonly string[] OldDockTitles = { "IXC ChatBox", "IXC Music" };
+    public static bool HasOldDocks() { return DockTitles().Any(t => OldDockTitles.Contains(t)); }
+    public static string AddDocks() {
       if (Running()) return "Close OBS first (File > Exit) - then IXC adds its panels to OBS by itself.";
       var f = IniFile(); if (f == null) return Directory.Exists(ConfigDir) ? "OBS hasn't saved its window layout yet: open OBS once, close it, then try again." : "OBS hasn't been opened on this PC yet: open OBS once, close it, then try again.";
       try {
         var t = File.ReadAllText(f); var m = Regex.Match(t, "(?m)^ExtraBrowserDocks=(.*)$");
         var docks = new List<object>(); if (m.Success) { var arr = J.ParseAny(m.Groups[1].Value.Trim()) as object[]; if (arr != null) docks.AddRange(arr); }
-        var titles = new Dictionary<string, string> { { "music", "IXC Music" }, { "chat", "IXC ChatBox" }, { "app", "IXC" } };
-        foreach (var a in apps) { var title = titles[a];
-          docks.RemoveAll(o => { var d = o as Dictionary<string, object>; return d != null && J.Str(d, "title", "") == title; });
-          docks.Add(J.D("title", title, "url", DockUrl(a), "uuid", Guid.NewGuid().ToString("N"))); }
+        // OBS remembers where a panel sits by its id, so the existing IXC panel keeps its own
+        var id = docks.OfType<Dictionary<string, object>>().Where(d => J.Str(d, "title", "") == "IXC").Select(d => J.Str(d, "uuid", "")).FirstOrDefault(u => u.Length > 0) ?? Guid.NewGuid().ToString("N");
+        docks.RemoveAll(o => { var d = o as Dictionary<string, object>; if (d == null) return false; var title = J.Str(d, "title", ""); return title == "IXC" || OldDockTitles.Contains(title); });
+        docks.Add(J.D("title", "IXC", "url", DockUrl("app"), "uuid", id));
         var line = "ExtraBrowserDocks=" + J.Ser(docks);
         File.Copy(f, f + ".before-ixc-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".bak", true);
         if (m.Success) t = t.Remove(m.Index, m.Length).Insert(m.Index, line);
         else t = Regex.Replace(t, "(?m)^\\[BasicWindow\\]\\r?$", "[BasicWindow]\r\n" + line);
         File.WriteAllText(f, t, new UTF8Encoding(false));
-        Log.Info("obs", "added the IXC panels to OBS (" + string.Join(", ", apps) + ")"); return null; }
+        Log.Info("obs", "added the IXC panel to OBS"); return null; }
       catch (Exception e) { Log.Err("obs", "could not add docks: " + e.Message); return "Could not add the IXC panels: " + e.Message; } }
 
     // ---------- browser sources, created through obs-websocket while OBS runs ----------

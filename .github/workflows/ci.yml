@@ -42,6 +42,12 @@ jobs:
       - name: Smoke tests + install/update/uninstall (script)
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\smoke.ps1 -Install
+      - name: OBS plugin installer test (local fake downloads)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\obs-plugins.test.ps1
+      - name: OBS panel script test (made-up OBS settings file)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\obs-docks.test.ps1
       - name: Install Inno Setup
         shell: powershell
         run: choco install innosetup -y --no-progress
@@ -63,6 +69,16 @@ jobs:
         run: |
           $setup = Get-ChildItem dist -Filter 'IXC-Setup-v*.exe' | Select -First 1
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\smoke.ps1 -Setup $setup.FullName
+      - name: Optional Streamer.bot install (real download, real Streamer.bot, this clean Windows)
+        shell: powershell
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest -UseBasicParsing https://streamer.bot/api/releases/streamer.bot/1.0.7/download -OutFile "$env:RUNNER_TEMP\sb.zip"
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\streamerbot-setup.test.ps1 -RealZip "$env:RUNNER_TEMP\sb.zip"
+          if ($LASTEXITCODE) { exit 1 }
+          $setup = Get-ChildItem dist -Filter 'IXC-Setup-v*.exe' | Select -First 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\streamerbot-install.ps1 -Setup $setup.FullName -DisposablePc -Out "$env:RUNNER_TEMP\sb-install"
+          exit $LASTEXITCODE
       - name: Live platform check (public Twitch chat, YouTube page)
         shell: powershell
         continue-on-error: true
@@ -78,3 +94,4 @@ jobs:
           path: |
             dist/*
             ${{ runner.temp }}/ixc-setup.log
+            ${{ runner.temp }}/sb-install/*

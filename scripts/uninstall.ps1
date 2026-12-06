@@ -2,7 +2,8 @@
 #   -KeepSettings   keep your settings, sign-ins, phones and backups (%LOCALAPPDATA%\IXC-OBS) for a later reinstall
 # Copyright (c) 2026 Ishan (InFerNoxC) - MIT License
 param([switch]$KeepSettings, [switch]$Quiet)
-$dest = Join-Path $env:LOCALAPPDATA 'IXC-OBS'; $app = Join-Path $dest 'app'
+. (Join-Path (Split-Path $MyInvocation.MyCommand.Path) 'ixc-home.ps1')
+$classic = Get-IxcClassicHome; $dest = Get-IxcHome; $app = Join-Path $dest 'app'
 Write-Host 'Uninstalling IXC...'
 $port = try { (Get-Content -Raw "$dest\config.json" | ConvertFrom-Json).helper.port } catch { $null }; if (-not $port) { $port = 8767 }
 # remove IXC's scene and sources from OBS while IXC and OBS can still talk
@@ -18,6 +19,11 @@ foreach ($l in "$([Environment]::GetFolderPath('Startup'))\IXC for OBS.lnk", "$(
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'IXC for OBS'; if (Test-Path $menu) { Remove-Item -LiteralPath $menu -Recurse -Force }
 Start-Sleep -Milliseconds 500
 foreach ($d in $app, "$app.prev", "$app.new", "$dest\bin", "$dest\updates") { if (Test-Path $d) { Remove-Item -LiteralPath $d -Recurse -Force -EA SilentlyContinue } }
-if ($KeepSettings) { Write-Host "  Kept your settings in $dest" } elseif (Test-Path $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -EA SilentlyContinue }
+if ($KeepSettings) { Write-Host "  Kept your settings in $dest" } else {
+  foreach ($d in @($dest, $classic) | Select-Object -Unique) { if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force -EA SilentlyContinue } }
+  if ($dest -ne $classic) {
+    $root = Split-Path $dest
+    if ((Test-Path -LiteralPath $root) -and -not @(Get-ChildItem -LiteralPath $root -Force).Count) { Remove-Item -LiteralPath $root -Force }
+    elseif (Test-Path -LiteralPath (Join-Path $root 'Streamer.bot')) { Write-Host "  Streamer.bot and its sign-ins were left in $(Join-Path $root 'Streamer.bot')" } } }
 Write-Host 'IXC was removed.' -ForegroundColor Green
 if (-not $Quiet) { Start-Sleep -Seconds 2 }

@@ -83,4 +83,30 @@ test('song requests: limits, duplicates, banned, too long, live, links/search, !
   await inject(c, { platform: 'kick', id: 'r12', name: 'Sam', text: '!wrongsong' }); await p.wait((m) => m.type === 'chat.reply' && /removed "Ocean Lights"/.test(m.text), 5000);
   q = (await api(c, '/api/music/state')).body.queue; assert.equal(q.length, before - 1);
   const d = (await api(c, '/api/diag')).body.commands.songRequests; assert.ok(d.accepted >= 2 && d.refused >= 6, JSON.stringify(d));
+  // channel points only: even with everyone ticked, a typed request is refused; moderators may still type it
+  await settings(c, { 'songRequests.who': ['everyone'], 'songRequests.pointsOnly': true, 'songRequests.userCooldownSec': 0 }); p.clear();
+  await inject(c, { platform: 'twitch', id: 'p1', name: 'Poor', text: '!sr ocean' }); await p.wait((m) => m.type === 'chat.reply' && /Poor song requests need channel points, and no song reward/.test(m.text), 5000, 'no reward yet');
+  await settings(c, { 'rewards.list': [{ title: 'Request a song', cost: 500, input: true, action: 'songrequest', platforms: ['twitch', 'kick'] }] });
+  await inject(c, { platform: 'kick', id: 'p2', name: 'Poor2', text: '!sr ocean' }); await p.wait((m) => m.type === 'chat.reply' && /redeem the "Request a song" reward/.test(m.text), 5000, 'names the reward');
+  await inject(c, { platform: 'youtube', id: 'p3', name: 'Yt', text: '!sr ocean' }); await p.wait((m) => m.type === 'chat.reply' && /only Twitch and Kick/.test(m.text), 5000, 'youtube');
+  await inject(c, { platform: 'twitch', id: 'p4', name: 'Sub', sub: true, vip: true, text: '!sr ocean' }); await p.wait((m) => m.type === 'chat.reply' && /Sub song requests need channel points/.test(m.text), 5000, 'subscribers too');
+  const n = (await api(c, '/api/music/state')).body.queue.length;
+  await api(c, '/api/rewards/redeem', { platform: 'kick', title: 'Request a song', user: 'Spender', input: 'ocean' });
+  await until(async () => (await api(c, '/api/music/state')).body.queue.some(x => x.by === 'Spender'), 10000, 'paid request added');
+  await inject(c, { platform: 'kick', id: 'p5', name: 'Boss', mod: true, text: '!sr midnight' });
+  await until(async () => (await api(c, '/api/music/state')).body.queue.some(x => x.by === 'Boss') || p.msgs.some(m => m.type === 'chat.reply' && /Boss.*already in the queue/.test(m.text)), 10000, 'moderator typed it');
+  await settings(c, { 'songRequests.pointsOnly': false });
+});
+
+test('MOCK song requests: ticked groups only; a channel point claim works for any viewer and skips the cooldown', async () => {
+  await settings(c, { 'songRequests.enabled': true, 'songRequests.who': ['moderator', 'broadcaster'], 'songRequests.userCooldownSec': 600, 'songRequests.maxPerUser': 10, 'songRequests.allowLinks': true,
+    'rewards.on': true, 'rewards.list': [{ title: 'Request a song', cost: 500, input: true, action: 'songrequest', platforms: ['kick'] }] });
+  await api(c, '/api/music/cmd', { cmd: 'clear' }); p.clear();
+  await inject(c, { platform: 'kick', id: 'w1', name: 'PlainViewer', sub: true, vip: true, text: '!sr ocean' });
+  await p.wait((m) => m.type === 'chat.reply' && /PlainViewer song requests are for moderators - or use the "Request a song" channel points reward/.test(m.text), 5000, 'refused with a hint');
+  await inject(c, { platform: 'kick', id: 'w2', name: 'ModOne', mod: true, text: '!sr ocean' });
+  await p.wait((m) => m.type === 'chat.reply' && /ModOne added "Ocean Lights"/.test(m.text), 8000, 'moderator');
+  await api(c, '/api/rewards/redeem', { platform: 'kick', title: 'Request a song', user: 'PointsFan', input: 'https://youtu.be/AAAAAAAAAAA' });
+  await p.wait((m) => m.type === 'chat.reply' && /PointsFan added "Midnight Drive"/.test(m.text), 8000, 'channel points');
+  const q = (await api(c, '/api/music/state')).body.queue; assert.ok(q.some(x => x.by === 'PointsFan'), JSON.stringify(q));
 });

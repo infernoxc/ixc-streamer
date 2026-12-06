@@ -23,7 +23,22 @@ Done. IXC lives in the tray (bottom right; click **^** if you don't see it). **D
 **IXC starts and stops with OBS.** When Windows starts, only the small tray icon starts. IXC itself opens when you open OBS and
 closes about 20 seconds after you close OBS. Want it running all the time (for example for the phone remote without OBS)? IXC >
 **Settings** > switch off **Start and stop with OBS**.
-In OBS you'll find the **IXC ChatBox**, **IXC Music** and **IXC** panels under **Docks**.
+In OBS you'll find one **IXC** panel under **Docks**, with Chat, Music and Requests as tabs. Older separate IXC ChatBox / IXC Music panels are
+removed when the setup runs with OBS closed.
+
+## Optional: Streamer.bot
+IXC works without it. If you want it too, tick **Also install and set up Streamer.bot** in the setup. It then:
+- installs IXC into `C:\Stream Files\IXC Streamer` (your settings are copied there),
+- uses the Streamer.bot you already have, or downloads the official copy into `C:\Stream Files\Streamer.bot` and checks its checksum,
+- switches on Streamer.bot's WebSocket server (with a password for a new copy; its settings are backed up first) and links IXC to it,
+- adds OBS to Streamer.bot if it has no OBS connection yet.
+
+You still do these yourself: sign in to your platforms in Streamer.bot, and set up Kick.bot if you use it. If Streamer.bot was open, or showed a window on its first start, close it and run the setup again.
+From a ZIP: `powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -StreamerBot`.
+
+## Optional: OBS plugins
+The setup has a page with one tick box each for Advanced Scene Switcher, Aitum Multistream, Aitum Vertical, Move Transition, Autostarter and JrDockie. Ticked plugins are downloaded from their authors, checked against a fixed checksum and installed to `%ProgramData%\obs-studio\plugins`. A plugin you already have is left alone, and plugin settings and stream keys are not touched. Needs OBS 32 or newer.
+From a ZIP: `powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -Plugins all`.
 
 ## Updating
 Run the new `IXC-Setup-vX.Y.Z.exe` the same way. Your settings, accounts, music queue and playlists stay; a backup is made first
@@ -44,7 +59,7 @@ git clone https://github.com/infernoxc/ixc-streamer.git
 cd ixc-streamer
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
-This builds IXC with the C# compiler that ships with Windows. Nothing is downloaded.
+This builds IXC with the C# compiler that ships with Windows. Nothing is downloaded (unless you add `-StreamerBot`).
 
 ## What the setup changes on your PC
 | Where | What |
@@ -52,6 +67,8 @@ This builds IXC with the C# compiler that ships with Windows. Nothing is downloa
 | `%LOCALAPPDATA%\IXC-OBS\` | The program (`app\`), your settings, encrypted sign-ins, the music queue, logs, backups |
 | Task Scheduler | "IXC for OBS": starts IXC when you log in (only for you) |
 | Start menu | IXC, Uninstall IXC |
+| `C:\Stream Files\` | Only if you ticked Streamer.bot: IXC (instead of `%LOCALAPPDATA%\IXC-OBS\`, which then only points there) and a new Streamer.bot |
+| `%ProgramData%\obs-studio\plugins\` | Only for OBS plugins you ticked |
 | OBS | Turns on the WebSocket server; adds the panels and the scene "IXC Audio" (a backup of OBS's settings file is made first) |
 
 Nothing needs administrator rights, and no firewall rules or open ports are created.

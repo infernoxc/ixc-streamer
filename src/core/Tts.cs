@@ -49,7 +49,7 @@ namespace IXC {
     static bool B(string k) { return Settings.Bool("tts." + k); }
     public static Dictionary<string, object> SettingsView() {
       var d = new Dictionary<string, object>(); foreach (var kv in Settings.Snapshot(true)) if (kv.Key.StartsWith("tts.")) d[kv.Key.Substring(4)] = kv.Value;
-      d["enabled"] = On; d["azureReady"] = AzureTts.Ready; d["azureKeySet"] = Secrets.Has("azure.speechKey"); d["azure"] = AzureTts.View(); d["offline"] = OfflineView(); return d; }
+      d["enabled"] = On; d["azureReady"] = AzureTts.Ready; d["azureKeySet"] = Secrets.Has("azure.speechKey"); d["azure"] = AzureTts.View(); d["eleven"] = ElevenLabs.View(); d["apps"] = LocalVoices.View(); d["neural"] = DateTime.Now < edgeOffUntil ? edgeError : ""; d["offline"] = OfflineView(); return d; }
     public static Dictionary<string, object> OfflineView() {
       bool hi = Sapi.Has("hi"), inEn = Sapi.Has("en-IN"); var all = Sapi.List();
       return J.D("voices", all, "hindi", hi, "indianEnglish", inEn, "on", B("fallback") && S("engine") != "azure",
@@ -74,6 +74,9 @@ namespace IXC {
       add("au-male", "Australian male - William", "en-AU-WilliamNeural", 0, 0, true);
       foreach (var av in AzureTts.MenuVoices()) v[av.Key] = av;   // official Azure voices: only after the user added a key, and only the ones Azure itself lists
       AzureTts.MaybeRefresh();
+      foreach (var el in ElevenLabs.MenuVoices()) v[el.Key] = el;   // only after the user added their ElevenLabs key
+      foreach (var lv in LocalVoices.MenuVoices()) v[lv.Key] = lv;   // Voicebox / VoiceStudio on this PC
+      LocalVoices.MaybeRefresh();
       var cv = Settings.Obj("tts.voices");
       foreach (var kv in cv) { var d = kv.Value as Dictionary<string, object>; if (d == null) continue; var name = J.Str(d, "voice", ""); if (name.Length == 0 || !Regex.IsMatch(name, "^[A-Za-z]{2,3}-[A-Za-z]{2,4}-\\w+Neural$")) continue;
         Voice old; v.TryGetValue(kv.Key, out old);
@@ -86,7 +89,7 @@ namespace IXC {
     public static List<object> VoiceList() { return Voices().Values.Select(v => (object)J.D("key", v.Key, "label", v.Label, "engine", v.Engine, "isNew", v.IsNew, "locale", v.Locale ?? LocaleOf(v.Name), "kind", v.Kind)).ToList(); }
 
     public static void Init() {
-      AzureTts.Load();
+      AzureTts.Load(); ElevenLabs.Load(); LocalVoices.Load(); LocalVoices.MaybeRefresh();
       watchdog = new Timer(_ => Watch(), null, 1000, 1000);
       stateT = new Timer(_ => Hub.Publish("tts", StateMsg()));
       unduckT = new Timer(_ => { bool idle; lock (L) idle = current == null || current.Status != "playing"; if (idle) Music.Duck(false); });
@@ -208,7 +211,7 @@ namespace IXC {
               if (best.Priority < 2 && (DateTime.Now - best.At).TotalSeconds > I("staleSec")) { best.Status = "dropped (too old)"; AddHistory(best); lock (FilterCounts) { int n; FilterCounts.TryGetValue("too old when its turn came", out n); FilterCounts["too old when its turn came"] = n + 1; } continue; }
               it = best; break; }
             if (it == null) return;
-            current = it; it.Status = "preparing"; currentUntil = DateTime.Now.AddSeconds(40); }
+            current = it; it.Status = "preparing"; currentUntil = DateTime.Now.AddSeconds(it.VoiceKey != null && (it.VoiceKey.StartsWith("vb-") || it.VoiceKey.StartsWith("vs-")) ? 80 : 40); }
           Changed();
           var syn = EnsureSynth(it); if (!syn.Wait(35000)) it.Error = "the voice took too long";
           if (it.Cancelled) return;   // skipped or cleared while the voice was being made
@@ -238,18 +241,28 @@ namespace IXC {
         if (Program.TestMode && Environment.GetEnvironmentVariable("IXC_TTS_FAKE") == "1") { it.Audio = Sapi.Silence(Math.Min(4000, 300 + it.Said.Length * 40)); it.Mime = "audio/wav"; it.Engine = "test voice"; return; }
         // engine: auto = Azure when set up (Edge's free voices otherwise), Windows voice as backup; azure = Azure only; windows = Windows voices only
         string eng = S("engine"), online = ""; bool windowsOnly = eng == "windows" || v.Engine == "sapi";
-        bool azure = !windowsOnly && (v.Engine == "azure" || eng == "azure" || (v.Engine == "edge" && AzureTts.Ready));   // the Edge voice names are Azure voice names too
-        if (azure) {
+        bool eleven = !windowsOnly && v.Engine == "eleven", app = !windowsOnly && LocalVoices.Is(v.Engine);
+        bool azure = !windowsOnly && !eleven && !app && (v.Engine == "azure" || eng == "azure" || (v.Engine == "edge" && AzureTts.Ready));   // the Edge voice names are Azure voice names too
+        if (app) {
+          try { var b = LocalVoices.Speak(v.Engine, v.Name, it.Said, rate, it); it.Audio = b; it.Mime = "audio/wav"; it.Engine = v.Label.Replace(" - ", " (") + ")"; }
+          catch (Exception e) { if (it.Cancelled) { it.Error = "cancelled"; return; } online = U.Plain(e); } }
+        else if (eleven) {
+          try { var b = ElevenLabs.Speak(it.Said, v.Name, rate, it); it.Audio = b; it.Mime = "audio/mpeg"; it.Engine = "ElevenLabs (" + v.Label.Replace("ElevenLabs - ", "") + ")"; }
+          catch (Exception e) { if (it.Cancelled) { it.Error = "cancelled"; return; } online = U.Plain(e); } }
+        else if (azure) {
           try { var b = AzureTts.Speak(it.Said, v, rate, pitch, it); it.Audio = b; it.Mime = "audio/mpeg"; it.Engine = "Azure Speech (" + v.Name + (v.Style != null ? ", " + v.Style : "") + ")"; }
           catch (AzureError e) { if (e.Kind == "cancelled") { it.Error = "cancelled"; return; } online = e.Message; } }
         else if (!windowsOnly && v.Engine == "edge" && DateTime.Now > edgeOffUntil) {
           for (int a = 0; a < 2 && it.Audio == null; a++) {
             try { var b = EdgeTts.Synth(it.Said, v.Name, rate, pitch); if (b != null && b.Length > 800) { it.Audio = b; it.Mime = "audio/mpeg"; it.Engine = "Edge neural (" + v.Name + ")"; edgeFails = 0; edgeError = ""; } else edgeError = "empty audio"; }
             catch (Exception e) { edgeError = U.Plain(e); } }
-          if (it.Audio == null) { online = edgeError; if (Interlocked.Increment(ref edgeFails) >= 2) { edgeOffUntil = DateTime.Now.AddSeconds(60); Log.Warn("tts", "neural voice failed (" + edgeError + ") - using the offline Windows voice for 60 s"); } } }
+          if (it.Audio == null) {
+            // a refusal is Microsoft's decision, not a hiccup: say what works instead and don't keep asking every minute
+            bool refused = edgeError.Contains("403"); if (refused) edgeError = "Microsoft refuses this free online voice (403) - for natural voices add a free Azure Speech key or an ElevenLabs key";
+            online = edgeError; if (Interlocked.Increment(ref edgeFails) >= 2 || refused) { var secs = refused ? 1800 : 60; edgeOffUntil = DateTime.Now.AddSeconds(secs); Log.Warn("tts", "neural voice failed (" + edgeError + ") - using the offline Windows voice for " + secs + " s"); } } }
         else if (!windowsOnly) online = "the online voice is paused after errors (" + edgeError + ")";
         if (it.Audio == null && !it.Cancelled && (windowsOnly || (eng != "azure" && B("fallback")))) {
-          string err; var name = Sapi.Pick(v.Engine == "sapi" ? null : NeededLocale(v, it.Said), GenderOf(v), out err);
+          string err; var name = Sapi.Pick(v.Engine == "sapi" || ((v.Engine == "eleven" || LocalVoices.Is(v.Engine)) && !Devanagari.IsMatch(it.Said)) ? null : NeededLocale(v, it.Said), GenderOf(v), out err);
           if (name == null) it.Error = err + (online.Length > 0 ? " (online voice: " + online + ")" : "");
           else try { string used; it.Audio = Sapi.SynthWith(it.Said, name, rate, out used); it.Mime = "audio/wav"; it.Engine = "Windows offline (" + used + ")" + (online.Length > 0 ? " - backup, online voice: " + online : ""); }
             catch (Exception e) { it.Error = "offline voice: " + U.Plain(e); } }
@@ -275,6 +288,9 @@ namespace IXC {
         if (piece.Length > 0) { if (cur.Length > 0) cur.Append(' '); cur.Append(piece); } }
       if (cur.Length > 0) r.Add(cur.ToString()); return r.Where(x => x.Length > 0).ToList(); }
     public static void VoicesChanged() { voiceCache = null; Changed(); }
+    // voices that appear by themselves (a voice app was opened) are sent to open pages and phones. Not part of VoicesChanged: listing
+    // voices starts due refreshes, and VoicesChanged runs in the middle of saving a key
+    public static void AnnounceVoices() { VoicesChanged(); Task.Run(() => Hub.Publish("tts", J.D("type", "tts.voices", "voices", VoiceList()))); }
 
     // ---------- state for docks / phones / diagnostics ----------
     public static Dictionary<string, object> StateMsg() {
@@ -307,7 +323,7 @@ namespace IXC {
     public static bool Api(Ctx ctx, string path, string m, System.Collections.Specialized.NameValueCollection q) {
       if (!path.StartsWith("/api/tts") && path != "/api/say" && path != "/api/skip" && path != "/api/tts.mp3") return false;
       if (path == "/api/tts/audio" || path == "/api/tts.mp3") { int n; int.TryParse(q["n"], out n); TtsItem it; lock (L) it = current != null && current.N == n ? current : History.Concat(Queue).FirstOrDefault(x => x.N == n);
-        if (it == null) { Http.Send(ctx, 404, "no such message", "text/plain"); return true; } EnsureSynth(it).Wait(20000);
+        if (it == null) { Http.Send(ctx, 404, "no such message", "text/plain"); return true; } EnsureSynth(it).Wait(70000);
         if (it.Audio == null) Http.Send(ctx, 502, "tts failed: " + it.Error, "text/plain"); else Http.SendBytes(ctx, 200, it.Audio, it.Mime); return true; }
       if (path == "/api/tts/state") { Http.Json(ctx, StateMsg()); return true; }
       if (path == "/api/tts/voices") { Http.Json(ctx, J.D("voices", VoiceList())); return true; }
@@ -317,6 +333,11 @@ namespace IXC {
       if ((path == "/api/tts/skip" || path == "/api/skip") && m == "POST") { SkipNow(); Http.Json(ctx, J.D("ok", true)); return true; }
       if (path == "/api/tts/clear" && m == "POST") { Clear(); Http.Json(ctx, J.D("ok", true)); return true; }
       if (path == "/api/tts/replay" && m == "POST") { var it = Replay(J.Int(Http.BodyJson(ctx), "n", 0)); Http.Json(ctx, it == null ? 404 : 200, J.D("n", it == null ? 0 : it.N)); return true; }
+      if (path == "/api/tts/apps" && m == "POST") { var b = Http.BodyJson(ctx); var err = LocalVoices.Refresh(J.Str(b, "app", "")); Changed();
+        Http.Json(ctx, J.D("ok", err == null, "error", err, "apps", LocalVoices.View())); return true; }
+      if (path == "/api/tts/eleven" && m == "POST") { var b = Http.BodyJson(ctx); bool remove = J.Bool(b, "remove", false); var err = ElevenLabs.Configure(J.Str(b, "key", null), remove);
+        string check = null; if (err == null && !remove) check = ElevenLabs.FetchVoices();
+        if (err == null) VoicesChanged(); Http.Json(ctx, err == null ? 200 : 400, J.D("ok", err == null, "error", err, "checkError", check, "eleven", ElevenLabs.View())); return true; }
       if (path == "/api/tts/azure" && m == "POST") { var b = Http.BodyJson(ctx); var err = AzureTts.Configure(J.Str(b, "region", null), J.Str(b, "key", null), J.Bool(b, "remove", false));
         string check = null; if (err == null && !J.Bool(b, "remove", false) && AzureTts.Ready) check = AzureTts.FetchCatalog();   // loads the voice list and so checks the key once
         if (err == null) VoicesChanged(); Http.Json(ctx, err == null ? 200 : 400, J.D("ok", err == null, "error", err, "ready", AzureTts.Ready, "region", AzureTts.Region, "keySet", Secrets.Has("azure.speechKey"), "checkError", check, "azure", AzureTts.View())); return true; }
@@ -325,7 +346,7 @@ namespace IXC {
       if (path == "/api/tts/preview" && m == "POST") { var b = Http.BodyJson(ctx); var text = Clean(J.Str(b, "text", ""), null);
         if (text == null) { Http.Json(ctx, 400, J.D("ok", false, "error", "Type a test sentence")); return true; } if (text.Length > 300) text = text.Substring(0, 300);
         var it = new TtsItem { Text = text, Said = text, User = "preview", Platform = "test", VoiceKey = J.Str(b, "voice", S("voice")) };
-        var t = Task.Run(() => Synthesize(it)); if (!t.Wait(35000)) { it.Cancel(); it.Error = "the voice took too long"; }
+        var t = Task.Run(() => Synthesize(it)); if (!t.Wait(70000)) { it.Cancel(); it.Error = "the voice took too long"; }
         Http.Json(ctx, it.Audio == null ? 502 : 200, J.D("ok", it.Audio != null, "error", it.Audio == null ? it.Error : null, "engine", it.Engine, "mime", it.Mime, "ms", it.SynthMs, "audio", it.Audio == null ? null : Convert.ToBase64String(it.Audio))); return true; }
       if (path == "/api/tts/user" && m == "POST") { var b = Http.BodyJson(ctx); var err = SetUserVoice(J.Str(b, "name", ""), J.Str(b, "platform", "*"), J.Bool(b, "remove", false) ? null : J.Obj(b, "voice")); Http.Json(ctx, err == null ? 200 : 400, J.D("ok", err == null, "error", err)); return true; }
       return false; }

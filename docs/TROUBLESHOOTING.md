@@ -19,7 +19,7 @@ If that doesn't help, click **Export diagnostics** and attach the ZIP when you a
 | **Phone shows "Waiting for your PC"** | IXC on the PC is closed, asleep or offline. The phone reconnects by itself when it's back. |
 | **Phone says "This phone was signed out"** | It was removed on the PC, or not used for a long time (Settings: "Forget phones not used for"). Scan a new QR code. |
 | **QR code "expired or already used"** | Codes work once, for 5 minutes. Press **New code**. |
-| **IXC moved to another port** | Another program uses port 8767. IXC picks the next free port and updates its OBS sources by itself. Close OBS and use **System check > Add IXC panels** to update the panels. |
+| **IXC moved to another port** | Another program uses port 8767. IXC picks the next free port and updates its OBS sources by itself. Close OBS and use **System check > Add IXC panel** to update the panel. |
 | **Settings look reset** | If the settings file got damaged, IXC restores the last good copy and tells you. **System check > Backups** lets you restore any backup. |
 | **An overlay is empty** | It only shows something when there's something to show (for example, music playing). Use **Overlays** to preview it with example data. |
 | **Update failed** | Nothing was changed: IXC checks downloads before installing, and puts the old version back if the new one doesn't start. Try again later, or download `IXC-Setup.exe` again. |

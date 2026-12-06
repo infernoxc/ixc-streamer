@@ -20,10 +20,14 @@ You can also just run a newer `IXC-Setup.exe`. Your settings, sign-ins, phones, 
 **Windows Settings > Apps > IXC > Uninstall**, or Start menu > **Uninstall IXC**. This removes:
 - IXC and its "start with Windows" entry,
 - the Start menu entries,
-- IXC's panels in OBS (when OBS is closed),
+- IXC's panel in OBS (when OBS is closed),
 - the **IXC Audio** scene and IXC's sources (when OBS is open while you uninstall).
 
 To keep your settings for a later reinstall, run this from a PowerShell window:
 `powershell -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\IXC-OBS\app\scripts\uninstall.ps1" -KeepSettings`
+
+**Streamer.bot** is never removed: it holds your own sign-ins and actions. If you installed it with IXC, it stays in
+`C:\Stream Files\Streamer.bot`; delete that folder yourself if you don't want it. With that kind of install, the PowerShell
+command above uses `C:\Stream Files\IXC Streamer\app\scripts\uninstall.ps1`.
 
 OBS itself is not changed otherwise. Its WebSocket server stays on, and OBS's settings backups (`*.before-ixc-*.bak`) stay next to its settings.

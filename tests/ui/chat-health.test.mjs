@@ -20,8 +20,8 @@ test('MOCK chat chips: connected is separate from not live and last message; Sen
   assert.ok((await tchip.getAttribute('class')).includes('st-connected'));
   tw.msg({ 'display-name': 'Fan', id: 'u1', 'user-id': '5' }, 'fan', 'hello chips');
   await p.locator('.msg', { hasText: 'hello chips' }).waitFor(); await until(async () => /msg \d+s/.test(await tchip.innerText()), 25000, 'last message time');
-  // YouTube is waiting for a live chat: not a "disconnected" state
-  const y = p.locator('.chip[data-p="youtube"]'); await y.waitFor(); await until(async () => /waiting for a live chat|Error|error/.test(await y.innerText()), 25000, 'youtube state'); assert.match(await y.innerText(), /waiting for a live chat/);
+  // YouTube that is simply not live reads as connected, like Kick and Twitch
+  const y = p.locator('.chip[data-p="youtube"]'); await y.waitFor(); await until(async () => /st-connected/.test(await y.getAttribute('class')), 25000, 'youtube state'); assert.doesNotMatch(await y.innerText(), /not connected|waiting|error/i);
   // Send with no account: the dock only offers the ALL target when something can send, so use the API result the page renders
   const r = await api(c, '/api/chat/send', { platform: 'twitch', message: 'x' }); assert.equal(r.body.results[0].kind, 'needs-account');
 });

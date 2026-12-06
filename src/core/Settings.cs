@@ -32,7 +32,7 @@ namespace IXC {
       B("diagnostics.verboseLog", false); Adv("diagnostics.verboseLog");
       // platforms (built-in connections; Streamer.bot is optional)
       foreach (var p in PlatformIds) B("platforms." + p + ".enabled", false);
-      S("platforms.twitch.channel", "", 60); S("platforms.kick.channel", "", 60); S("platforms.youtube.channel", "", 200);
+      S("platforms.twitch.channel", "", 200); S("platforms.kick.channel", "", 200); S("platforms.youtube.channel", "", 200); S("platforms.youtube.secondLink", "", 200);
       E("platforms.streamerbot.mode", "auto", "auto", "on", "off"); S("platforms.streamerbot.websocketUrl", "ws://127.0.0.1:8080/", 200); S("platforms.streamerbot.settingsPath", "auto", 400);
       S("platforms.streamerbot.exePath", "", 400); E("platforms.streamerbot.launch", "never", "never", "withIxc");   // managed Streamer.bot: where it is, and whether IXC starts it
       E("platforms.streamerbot.onExit", "keep", "keep", "close");
@@ -67,13 +67,14 @@ namespace IXC {
       B("timers.enabled", true); I("timers.gapSec", 60, 0, 600); All["timers.list"] = new Spec { Key = "timers.list", Kind = "timers", Def = new ArrayList() };
       // song requests
       B("songRequests.enabled", false); L("songRequests.commands", 10, "!sr", "!song");
-      E("songRequests.permission", "everyone", Roles); I("songRequests.minAccountAgeDays", 0, 0, 3650);
+      E("songRequests.permission", "everyone", Roles); B("songRequests.pointsOnly", false); L("songRequests.who", 8);   // ticked groups; empty = use "permission" (older settings)
+      I("songRequests.minAccountAgeDays", 0, 0, 3650);
       I("songRequests.cooldownSec", 0, 0, 3600); I("songRequests.userCooldownSec", 60, 0, 3600);
       I("songRequests.maxQueue", 20, 1, 200); I("songRequests.maxPerUser", 3, 1, 50); I("songRequests.maxDurationSec", 600, 0, 7200);
       L("songRequests.bannedSongs", 1000); L("songRequests.bannedArtists", 1000); L("songRequests.platforms", 8, "twitch", "kick", "youtube", "rumble");
       B("songRequests.allowLinks", true); B("songRequests.allowSearch", true); B("songRequests.replyInChat", true);
       // TTS
-      B("tts.on", false); B("tts.paused", false); S("tts.voice", "in-male", 60); S("tts.azure.region", "", 30); E("tts.engine", "auto", "auto", "azure", "windows");
+      B("tts.on", false); B("tts.paused", false); S("tts.voice", "in-male", 60); S("tts.azure.region", "", 30); S("tts.voicebox.url", "", 100); Adv("tts.voicebox.url"); S("tts.voicestudio.url", "", 100); Adv("tts.voicestudio.url"); E("tts.engine", "auto", "auto", "azure", "windows");
       I("tts.azure.timeoutSec", 8, 3, 30); I("tts.azure.retries", 1, 0, 2); I("tts.azure.cooldownSec", 60, 10, 600); L("tts.pronounce", 300); E("tts.readMode", "name", "all", "name", "tts");
       I("tts.speed", 0, -50, 100); I("tts.pitch", 0, -30, 30); I("tts.volume", 100, 0, 100);
       I("tts.maxChars", 200, 40, 500); I("tts.queueMax", 15, 3, 50); I("tts.staleSec", 90, 20, 600); I("tts.perMinute", 40, 5, 120); I("tts.userCooldownSec", 2, 0, 120);

@@ -39,6 +39,14 @@ namespace IXC {
     public virtual void Kick() { }
     public virtual bool CanRead { get { return Configured && State == "connected"; } }
     public virtual bool CanSend { get { return false; } }
+    public virtual bool Idle { get { return false; } }       // the channel is reached and fine, it just isn't live: shown as "Connected"
+    public virtual string Link { get { return ""; } }        // the public channel page, for "Open channel"
+    // a channel field takes a name or any link to the channel (www, m., dashboard, popout chat, with or without https)
+    public static string NameFrom(string value, string site) {
+      var v = (value ?? "").Trim();
+      var m = Regex.Match(v, "(?:^|/|\\.)" + site + "/(?:(?:popout|moderator|u)/)*([^/?#\\s]+)", RegexOptions.IgnoreCase);
+      if (m.Success) v = m.Groups[1].Value;
+      return Regex.Replace(v.ToLowerInvariant(), "[@#\\s/]", ""); }
     public virtual string SendNote { get { return "IXC can't send messages to " + Label; } }
     public virtual Task<string> Send(string text) { return Task.FromResult(SendNote); }
     public virtual List<string> OwnNames() { return new List<string>(); }
@@ -47,7 +55,7 @@ namespace IXC {
     public bool Enabled { get { return Settings.Bool("platforms." + Id + ".enabled"); } }
     public Dictionary<string, object> Status() {
       var acc = Accounts.Info(Id);
-      return J.D("id", Id, "label", Label, "configured", Configured, "enabled", Enabled, "channel", Id == "rumble" ? (Accounts.RumbleUrl().Length > 0 ? "set" : "") : Channel, "state", Configured ? State : "off", "detail", Configured ? Detail : (Enabled ? "add your channel" : "turned off"),
+      return J.D("id", Id, "label", Label, "configured", Configured, "enabled", Enabled, "channel", Id == "rumble" ? (Accounts.RumbleUrl().Length > 0 ? "set" : "") : Channel, "state", Configured ? State : "off", "idle", Configured && Idle, "link", Configured ? Link : "", "detail", Configured ? Detail : (Enabled ? "add your channel" : "turned off"),
         "canSend", CanSend || ViaSb, "sendVia", CanSend ? "ixc" : ViaSb ? "streamerbot" : "", "sendNote", CanSend || ViaSb ? "" : SendNote, "mod", Moderation.Caps(Id), "account", acc, "viewers", global::IXC.Viewers.View(this), "lastMessage", LastMsg == DateTime.MinValue ? null : (object)(long)(LastMsg.ToUniversalTime() - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds); }
     // no IXC sign-in for this platform, but Streamer.bot is connected: replies go through Streamer.bot (Rumble can't send at all)
     public bool ViaSb { get { return !CanSend && Id != "rumble" && Platforms.Sb.Ready; } }
@@ -64,7 +72,8 @@ namespace IXC {
     readonly TwitchIrc irc; readonly TwitchEventSub es;
     public TwitchSource() { Id = "twitch"; Label = "Twitch"; irc = new TwitchIrc(this); es = new TwitchEventSub(this); }
     public override bool Configured { get { return Enabled && Login.Length > 0; } }
-    public string Login { get { return Regex.Replace(Channel.ToLowerInvariant(), "^(https?://)?(www\\.)?twitch\\.tv/|[@#\\s/]", ""); } }
+    public string Login { get { return NameFrom(Channel, "twitch\\.tv"); } }
+    public override string Link { get { return Login.Length > 0 ? "https://www.twitch.tv/" + Login : ""; } }
     public override string State { get { return irc.State; } }
     public override string Detail { get { return irc.Detail; } }
     public override DateTime StateSince { get { return irc.Since; } }
@@ -240,7 +249,8 @@ namespace IXC {
   public class KickSource : ChatSource {
     readonly KickPusher pusher; public string ChannelId = "", UserId = "", ChatroomId = ""; public string ResolveError = "";
     public KickSource() { Id = "kick"; Label = "Kick"; pusher = new KickPusher(this); }
-    public string Slug { get { return Regex.Replace(Channel.ToLowerInvariant(), "^(https?://)?(www\\.)?kick\\.com/|[@\\s/]", "").Replace("_", "-"); } }
+    public string Slug { get { return NameFrom(Channel, "kick\\.com").Replace("_", "-"); } }
+    public override string Link { get { return Slug.Length > 0 ? "https://kick.com/" + Slug : ""; } }
     public override bool Configured { get { return Enabled && Slug.Length > 0; } }
     public override string State { get { return pusher.State; } }
     public override string Detail { get { return pusher.Detail; } }
@@ -395,11 +405,24 @@ namespace IXC {
     public YouTubeSource() { Id = "youtube"; Label = "YouTube"; }
     public override bool Configured { get { return Enabled && Channel.Length > 0; } }
     public override string State { get { return state; } }
-    public override string Detail { get { return detail; } }
+    public override string Detail { get { var n = SideVideos().Count; return state == "connected" && n > 0 ? "reading " + (n + 1) + " live chats (your horizontal and vertical streams)" : detail; } }
+    public override bool Idle { get { return state == "unavailable" && !whyIsProblem; } }
+    public override string Link { get {
+      var p = ChannelPath(Channel); if (p != null) return "https://www.youtube.com/" + p;
+      var id = VideoIdFrom(Channel); return id.Length > 0 ? "https://www.youtube.com/watch?v=" + id : ""; } }
+    const string VideoLink = "(?:v=|youtu\\.be/|/live/|/shorts/|/embed/|/video/)([\\w-]{11})";
+    public static string VideoIdFrom(string s) { s = (s ?? "").Trim(); var m = Regex.Match(s, VideoLink); return m.Success ? m.Groups[1].Value : Regex.IsMatch(s, "^[\\w-]{11}$") ? s : ""; }
+    // the channel's address on youtube.com; null when the text is a link to one video
+    public static string ChannelPath(string s) {
+      var c = (s ?? "").Trim(); if (c.Length == 0 || Regex.IsMatch(c, VideoLink)) return null;
+      var m = Regex.Match(c, "youtube\\.com/(@[^/?#\\s]+|channel/UC[\\w-]{22}|c/[^/?#\\s]+|user/[^/?#\\s]+)", RegexOptions.IgnoreCase);
+      if (m.Success) return m.Groups[1].Value;
+      if (c.StartsWith("UC") && c.Length == 24) return "channel/" + c;
+      return "@" + c.TrimStart('@'); }
     public override DateTime StateSince { get { return since; } }
     void Set(string s, string d) { if (state != s || detail != d) { state = s; detail = d ?? ""; since = DateTime.Now; Publish(); } }
-    public override void Start() { th = new Thread(Loop) { IsBackground = true, Name = "YouTube chat" }; th.Start(); StartViewerPolling(); NetWatch.Woke += () => wake.Set(); }
-    public override void Restart() { restart = true; VideoId = ""; LiveChatId = ""; continuation = ""; endSignals = 0; wake.Set(); PollNow(); }
+    public override void Start() { th = new Thread(Loop) { IsBackground = true, Name = "YouTube chat" }; th.Start(); new Thread(SideLoop) { IsBackground = true, Name = "YouTube second chat" }.Start(); StartViewerPolling(); NetWatch.Woke += () => wake.Set(); }
+    public override void Restart() { restart = true; VideoId = ""; LiveChatId = ""; continuation = ""; endSignals = 0; lock (sides) sides.Clear(); lookAgain = true; wake.Set(); PollNow(); }
     public override void Kick() { wake.Set(); }
     // the live video Streamer.bot names in its YouTube events: used when the channel page doesn't show the stream
     // (YouTube's "confirm you're not a bot" page on some networks, an unlisted stream, another page layout)
@@ -443,7 +466,7 @@ namespace IXC {
             // that keeps happening for a while; until then the chat is re-opened and the state stays as it is
             if (endSignals++ == 0) firstEnd = DateTime.Now;
             if (endSignals >= 3 && (DateTime.Now - firstEnd).TotalMilliseconds >= EndConfirmMs) {
-              if (VideoId == sbVideo) sbVideo = ""; endedVideo = VideoId; endedAt = DateTime.Now; VideoId = ""; LiveChatId = ""; endSignals = 0; Set("unavailable", "the live stream ended"); Log.Info("chat", "YouTube live chat ended"); wait = 15000; }
+              if (VideoId == sbVideo) sbVideo = ""; endedVideo = VideoId; endedAt = DateTime.Now; VideoId = ""; LiveChatId = ""; endSignals = 0; whyIsProblem = false; Set("unavailable", "the live stream ended"); Log.Info("chat", "YouTube live chat ended"); wait = 15000; }
             else { Log.Debug("chat", "YouTube chat: " + msg + " - checking again"); wait = Math.Max(2000, EndConfirmMs / 3); } }
           else {
             // one failed request isn't shown; a connection that keeps failing is
@@ -490,14 +513,13 @@ namespace IXC {
       return false; }
     bool FindLiveOnPage() {
       notLiveWhy = "not live right now"; whyIsProblem = false;
-      var c = Channel.Trim(); var vm = Regex.Match(c, "(?:v=|youtu\\.be/|/live/|/shorts/|/embed/)([\\w-]{11})"); string page = null;
+      var c = Channel.Trim(); var vm = Regex.Match(c, VideoLink); string page = null;
       // a bare 11-character name is a channel handle (e.g. "infernoxc00") as often as a video id: the handle is tried first, the video id only if YouTube has no such channel
       bool bare = !vm.Success && Regex.IsMatch(c, "^[\\w-]{11}$"); Http.Resp hr = null;
       if (bare) { hr = Http.Request("GET", Base + "/@" + c + "/live", null, null, Hdr(), 15000); if (hr.Code == 404) hr = null; else bare = false; }
       if (vm.Success || bare) { VideoId = vm.Success ? vm.Groups[1].Value : c; page = Http.Request("GET", Base + "/watch?v=" + VideoId, null, null, Hdr(), 15000).Body ?? ""; }
       else {
-        string path; var m = Regex.Match(c, "youtube\\.com/(@[\\w.\\-]+|channel/UC[\\w-]{22}|c/[\\w.\\-]+|user/[\\w.\\-]+)", RegexOptions.IgnoreCase);
-        if (m.Success) path = m.Groups[1].Value; else if (c.StartsWith("UC") && c.Length == 24) path = "channel/" + c; else path = "@" + c.TrimStart('@');
+        var path = ChannelPath(c);
         var r = hr ?? Http.Request("GET", Base + "/" + path + "/live", null, null, Hdr(), 15000);
         if (r.Code == 404) throw new Exception("YouTube has no channel \"" + c + "\"");
         if (!r.Ok) throw new Exception("YouTube unreachable (" + (r.Error ?? r.Code.ToString()) + ")");
@@ -521,26 +543,82 @@ namespace IXC {
         var r = Http.Request("GET", Base + "/live_chat?is_popout=1&v=" + id, null, null, Hdr(), 15000); var h = r.Body ?? "";
         return r.Ok && Regex.IsMatch(h, "\"(invalidationContinuationData|timedContinuationData|reloadContinuationData)\"") && !h.Contains("\"isReplay\":true") && !h.Contains("liveChatReplayContinuationData"); }
       catch { return false; } }
-    void OpenChat() {
-      var r = Http.Request("GET", Base + "/live_chat?is_popout=1&v=" + VideoId, null, null, Hdr(), 15000);
+    // one live chat page: the keys YouTube's own chat uses, where to continue from, and the messages already there
+    string ChatPage(string id, ref string key, ref string ver, out ArrayList present) {
+      present = null;
+      var r = Http.Request("GET", Base + "/live_chat?is_popout=1&v=" + id, null, null, Hdr(), 15000);
       if (!r.Ok) throw new Exception("couldn't open the live chat (" + (r.Error ?? r.Code.ToString()) + ")");
       var h = r.Body ?? ""; var k = Regex.Match(h, "\"INNERTUBE_API_KEY\":\"([^\"]+)\""); var v = Regex.Match(h, "\"INNERTUBE_CLIENT_VERSION\":\"([^\"]+)\"");
-      if (k.Success) apiKey = k.Groups[1].Value; if (v.Success) clientVersion = v.Groups[1].Value;
+      if (k.Success) key = k.Groups[1].Value; if (v.Success) ver = v.Groups[1].Value;
       var c = Regex.Match(h, "\"continuation\":\"([^\"]+)\""); if (!c.Success) { if (h.Contains("Chat is disabled") || h.Contains("chat is disabled")) throw new Exception("chat is turned off for this live stream"); throw new Exception("ended: no live chat found"); }
-      continuation = c.Groups[1].Value;
+      var di = h.IndexOf("ytInitialData"); if (di > 0) { var js = Regex.Match(h.Substring(di), "^ytInitialData\"?\\]?\\s*=\\s*(\\{.*?\\});\\s*</script>", RegexOptions.Singleline); if (js.Success) { var d = J.Parse(js.Groups[1].Value); var acts = J.Get(d, "contents.liveChatRenderer.actions") as ArrayList; if (acts != null) present = acts; } }
+      return c.Groups[1].Value; }
+    void OpenChat() {
+      ArrayList present; continuation = ChatPage(VideoId, ref apiKey, ref clientVersion, out present);
       // messages already in chat when IXC connects are shown, but not read out or treated as commands
-      var di = h.IndexOf("ytInitialData"); if (di > 0) { var js = Regex.Match(h.Substring(di), "^ytInitialData\"?\\]?\\s*=\\s*(\\{.*?\\});\\s*</script>", RegexOptions.Singleline); if (js.Success) { var d = J.Parse(js.Groups[1].Value); var acts = J.Get(d, "contents.liveChatRenderer.actions") as ArrayList; if (acts != null) Actions(acts, true); } } }
-    int Poll() {
-      var body = J.Ser(J.D("context", J.D("client", J.D("clientName", "WEB", "clientVersion", clientVersion, "hl", "en")), "continuation", continuation));
-      var r = Http.Request("POST", Base + "/youtubei/v1/live_chat/get_live_chat?prettyPrint=false" + (apiKey.Length > 0 ? "&key=" + apiKey : ""), body, "application/json", Hdr(), 15000);
+      if (present != null) Actions(present, true, true); }
+    int NextMessages(string key, string ver, ref string cont, out ArrayList acts) {
+      var body = J.Ser(J.D("context", J.D("client", J.D("clientName", "WEB", "clientVersion", ver, "hl", "en")), "continuation", cont));
+      var r = Http.Request("POST", Base + "/youtubei/v1/live_chat/get_live_chat?prettyPrint=false" + (key.Length > 0 ? "&key=" + key : ""), body, "application/json", Hdr(), 15000);
       if (!r.Ok) { if (r.Code == 404 || r.Code == 403) throw new Exception("ended: YouTube closed the live chat"); throw new Exception("YouTube chat: " + (r.Error ?? ("HTTP " + r.Code))); }
       var d = J.Parse(r.Body); var lc = J.Obj(d, "continuationContents.liveChatContinuation");
       if (lc == null) throw new Exception("ended: no more live chat");
-      var acts = J.Get(lc, "actions") as ArrayList; if (acts != null) Actions(acts, false);
+      acts = J.Get(lc, "actions") as ArrayList;
       var conts = J.Get(lc, "continuations") as ArrayList; if (conts == null || conts.Count == 0) throw new Exception("ended: live chat finished");
       var c0 = conts[0] as Dictionary<string, object>; var cd = J.Obj(c0, "invalidationContinuationData") ?? J.Obj(c0, "timedContinuationData") ?? J.Obj(c0, "reloadContinuationData");
       if (cd == null) throw new Exception("ended: live chat finished");
-      continuation = J.Str(cd, "continuation", ""); return J.Int(cd, "timeoutMs", 3000); }
+      cont = J.Str(cd, "continuation", ""); return J.Int(cd, "timeoutMs", 3000); }
+    int Poll() {
+      ArrayList acts; var next = continuation; var timeout = NextMessages(apiKey, clientVersion, ref next, out acts);
+      if (acts != null) Actions(acts, false, true);
+      continuation = next; return timeout; }
+
+    // ---------- the channel's other live chat (a separate vertical stream) ----------
+    // YouTube's "Dual stream" is one broadcast with one chat. Two separate broadcasts have two chats: IXC finds the other live
+    // one (on the channel's Live tab, through YouTube's API when signed in, or from the link you paste) and reads it into the same panel.
+    class Side { public string Id, Key = "", Ver = "2.20250925.01.00", Cont = ""; public DateTime NextAt = DateTime.MinValue; public int Fails; }
+    const int MaxSides = 2;
+    readonly Dictionary<string, Side> sides = new Dictionary<string, Side>(); volatile bool lookAgain = true; DateTime sideApiAt = DateTime.MinValue;
+    static int SideLookMs { get { return int.Parse(Ep.Get("youtube_side_ms", "60000")); } }
+    public List<string> SideVideos() { lock (sides) return sides.Values.Where(x => x.Cont.Length > 0).Select(x => x.Id).ToList(); }
+    public static List<string> LiveIdsOnStreamsPage(string page) {
+      var l = new List<string>();
+      foreach (var chunk in Regex.Split(page ?? "", "\"(?:lockupViewModel|videoRenderer|gridVideoRenderer)\":\\{").Skip(1)) {
+        if (!Regex.IsMatch(chunk, "THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE|BADGE_STYLE_TYPE_LIVE_NOW|\"style\":\"LIVE\"")) continue;
+        var m = Regex.Match(chunk, "(?:i\\.ytimg\\.com/vi(?:_webp)?/|\"videoId\":\"|\"contentId\":\")([\\w-]{11})[/\"]");
+        if (m.Success && !l.Contains(m.Groups[1].Value)) l.Add(m.Groups[1].Value); }
+      return l; }
+    List<string> OtherLiveVideos() {
+      var found = new List<string>();
+      var pasted = VideoIdFrom(Settings.Str("platforms.youtube.secondLink")); if (pasted.Length > 0) found.Add(pasted);
+      var path = ChannelPath(Channel);
+      if (path != null) { try { var r = Http.Request("GET", Base + "/" + path + "/streams", null, null, Hdr(), 15000); if (r.Ok) found.AddRange(LiveIdsOnStreamsPage(r.Body)); } catch (Exception e) { Log.Debug("chat", "YouTube second chat: " + U.Plain(e)); } }
+      if (found.All(x => x == VideoId) && Accounts.Has("youtube") && !Accounts.IsInvalid("youtube") && (DateTime.Now - sideApiAt).TotalMinutes >= 5) {
+        sideApiAt = DateTime.Now;
+        var a = Accounts.GoogleApi("GET", "liveBroadcasts?part=snippet,status&broadcastStatus=active&broadcastType=all&mine=true&maxResults=5", null);
+        if (a != null && a.Ok) foreach (var b in J.Objs(J.Parse(a.Body), "items")) if (J.Str(b, "status.lifeCycleStatus", "live") == "live") found.Add(J.Str(b, "id", "")); }
+      return found.Where(x => Regex.IsMatch(x, "^[\\w-]{11}$") && x != VideoId && !JustEnded(x)).Distinct().ToList(); }
+    void SideLoop() {
+      var lookAt = DateTime.MinValue;
+      while (true) {
+        Thread.Sleep(500);
+        try {
+          if (!Configured || state != "connected" || VideoId.Length == 0) { bool had; lock (sides) { had = sides.Count > 0; sides.Clear(); } lookAgain = true; if (had) Publish(); continue; }
+          lock (sides) sides.Remove(VideoId);
+          if (lookAgain || (DateTime.Now - lookAt).TotalMilliseconds >= SideLookMs) {
+            lookAgain = false; lookAt = DateTime.Now;
+            foreach (var id in OtherLiveVideos()) {
+              lock (sides) { if (sides.ContainsKey(id) || sides.Count >= MaxSides) continue; }
+              if (!LiveChatRunning(id)) continue;
+              var s = new Side { Id = id }; ArrayList present; s.Cont = ChatPage(id, ref s.Key, ref s.Ver, out present);
+              lock (sides) sides[id] = s; Log.Info("chat", "YouTube: also reading the chat of your other live stream " + id);
+              if (present != null) Actions(present, true, false); Publish(); PollNow(); } }
+          List<Side> due; lock (sides) due = sides.Values.Where(x => DateTime.Now >= x.NextAt).ToList();
+          foreach (var s in due) {
+            try { ArrayList acts; var t = NextMessages(s.Key, s.Ver, ref s.Cont, out acts); if (acts != null) Actions(acts, false, false); s.Fails = 0; s.NextAt = DateTime.Now.AddMilliseconds(Math.Max(1000, Math.Min(10000, t))); }
+            catch (Exception e) { s.Fails++; s.NextAt = DateTime.Now.AddSeconds(5);
+              if (s.Fails >= 3) { lock (sides) sides.Remove(s.Id); Log.Info("chat", "YouTube: the other live chat stopped (" + U.Plain(e) + ")"); Publish(); } } } }
+        catch (Exception e) { Log.Debug("chat", "YouTube second chat: " + U.Plain(e)); Thread.Sleep(5000); } } }
     static string Runs(Dictionary<string, object> msg, ChatMsg m) {
       var sb = new StringBuilder(); var runs = J.Get(msg, "runs") as ArrayList; if (runs == null) return J.Str(msg, "simpleText", "");
       foreach (var o in runs) { var r = o as Dictionary<string, object>; if (r == null) continue;
@@ -550,10 +628,10 @@ namespace IXC {
           if (custom) { sb.Append(name); if (m != null) { m.EmoteNames.Add(name); m.Parts.Add(J.D("t", "emote", "name", name, "url", url)); } }
           else { var id = J.Str(e, "emojiId", ""); sb.Append(id); if (m != null) m.Parts.Add(J.D("t", "text", "v", id)); } } }
       return sb.ToString(); }
-    void Actions(ArrayList acts, bool initial) {
+    void Actions(ArrayList acts, bool initial, bool main) {
       // same stream, short gap (<= 5 min): messages that arrived while IXC was reconnecting are new, not history. Repeats are dropped by the message id.
       DateTime resumeFrom = DateTime.MaxValue;
-      if (initial && VideoId == lastChatVideo && lastPollOk != DateTime.MinValue && (DateTime.Now - lastPollOk).TotalMinutes <= 5) resumeFrom = lastPollOk.AddSeconds(-5);
+      if (initial && main && VideoId == lastChatVideo && lastPollOk != DateTime.MinValue && (DateTime.Now - lastPollOk).TotalMinutes <= 5) resumeFrom = lastPollOk.AddSeconds(-5);
       foreach (var a0 in acts) { var a = a0 as Dictionary<string, object>; if (a == null) continue;
         var item = J.Obj(a, "addChatItemAction.item");
         if (item != null) { var m = Item(item); if (m != null) { m.Old = initial && !(m.At >= resumeFrom && (DateTime.Now - m.At).TotalSeconds < 300); Chat.Ingest(m); } continue; }
@@ -579,12 +657,18 @@ namespace IXC {
         if (Viewers.Source == "Streamer.bot" && (DateTime.Now - Viewers.At).TotalSeconds < 120) return;
         if (state == "error") { Viewers.Fail(detail); return; }   // IXC could not look: not the same as offline
         if (state == "unavailable" || state == "off") Viewers.Set(null, false, "YouTube", null); return; }
-      var body = J.Ser(J.D("context", J.D("client", J.D("clientName", "WEB", "clientVersion", clientVersion, "hl", "en")), "videoId", VideoId));
-      var r = Http.Request("POST", Base + "/youtubei/v1/updated_metadata?prettyPrint=false" + (apiKey.Length > 0 ? "&key=" + apiKey : ""), body, "application/json", Hdr(), 12000);
+      var r = Metadata(VideoId);
       if (!r.Ok) { Viewers.Fail("YouTube: " + (r.Error ?? ("HTTP " + r.Code))); return; }
-      var m = Regex.Match(r.Body ?? "", "\"originalViewCount\":\"(\\d+)\""); if (!m.Success) m = Regex.Match(r.Body ?? "", "\"text\":\"([\\d,\\.]+) watching");
-      if (m.Success) Viewers.Set(int.Parse(m.Groups[1].Value.Replace(",", "").Replace(".", ""), CultureInfo.InvariantCulture), true, "YouTube", started);
+      var m = ViewerMatch(r.Body);
+      if (m.Success) Viewers.Set(Number(m) + SideVideos().Sum(id => ViewersOf(id)), true, "YouTube", started);
       else Viewers.Fail("YouTube didn't report a viewer count"); }
+    static int Number(Match m) { return int.Parse(m.Groups[1].Value.Replace(",", "").Replace(".", ""), CultureInfo.InvariantCulture); }
+    int ViewersOf(string id) {
+      var r = Metadata(id); if (!r.Ok) return 0; var m = ViewerMatch(r.Body); return m.Success ? Number(m) : 0; }
+    Http.Resp Metadata(string id) {
+      var body = J.Ser(J.D("context", J.D("client", J.D("clientName", "WEB", "clientVersion", clientVersion, "hl", "en")), "videoId", id));
+      return Http.Request("POST", Base + "/youtubei/v1/updated_metadata?prettyPrint=false" + (apiKey.Length > 0 ? "&key=" + apiKey : ""), body, "application/json", Hdr(), 12000); }
+    static Match ViewerMatch(string body) { var m = Regex.Match(body ?? "", "\"originalViewCount\":\"(\\d+)\""); return m.Success ? m : Regex.Match(body ?? "", "\"text\":\"([\\d,\\.]+) watching"); }
     // the Data API id of the current stream's chat (sending, bans); "!reason" when there is none
     public string EnsureLiveChatId() {
       if (LiveChatId.Length > 0) return LiveChatId; if (VideoId.Length == 0) return "!YouTube: you're not live right now";
@@ -608,6 +692,7 @@ namespace IXC {
     public override string State { get { return state; } }
     public override string Detail { get { return detail; } }
     public override string SendNote { get { return "Rumble doesn't let apps send chat messages"; } }
+    public override bool Idle { get { return state == "unavailable"; } }
     void Set(string s, string d) { if (state != s || detail != d) { state = s; detail = d ?? ""; Publish(); } }
     public override void Start() { th = new Thread(Loop) { IsBackground = true, Name = "Rumble chat" }; th.Start(); NetWatch.Woke += () => wake.Set(); }
     public override void Restart() { first = true; wake.Set(); }
@@ -686,6 +771,8 @@ namespace IXC {
       if (sp.Length > 0 && sp != "auto") { yield return sp; yield break; }
       var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
       foreach (var pr in System.Diagnostics.Process.GetProcessesByName("Streamer.bot")) { string f = null; try { f = Path.Combine(Path.GetDirectoryName(pr.MainModule.FileName), "data", "settings.json"); } catch { } if (f != null && seen.Add(f)) yield return f; }
+      var chosen = Settings.Str("platforms.streamerbot.exePath").Trim();   // the program folder saved in IXC (set by the optional setup)
+      if (chosen.Length > 0) { string f = null; try { var d = chosen.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? Path.GetDirectoryName(chosen) : chosen; f = Path.Combine(d, "data", "settings.json"); } catch { } if (f != null && seen.Add(f)) yield return f; }
       var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
       foreach (var root in new[] { Path.Combine(home, "Desktop"), Path.Combine(home, "Documents"), Path.Combine(home, "Downloads"), home }) {
         string[] dirs; try { dirs = Directory.GetDirectories(root, "*treamer*bot*"); } catch { continue; }

@@ -37,11 +37,19 @@ namespace IXC {
         if (args[i] == "--config" && i + 1 < args.Length) cfgPath = args[++i]; else if (args[i] == "--test") { TestMode = true; worker = true; }
         else if (args[i] == "--worker") worker = true; else if (args[i] == "--no-tray") noTray = true; }
       bool explicitCfg = cfgPath != null;
+      if (cfgPath == null) cfgPath = HomeConfig();
       if (cfgPath == null) { var la = Environment.GetEnvironmentVariable("LOCALAPPDATA"); if (string.IsNullOrEmpty(la)) la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); cfgPath = Path.Combine(la, "IXC-OBS", "config.json"); }
       for (int i = 0; i < args.Length; i++) if (args[i] == "--obs-capabilities") return ObsProbe(args, i, cfgPath, explicitCfg);
       if (!worker && !noTray) return Supervisor.Run(args, cfgPath);
       return Worker(cfgPath);
     }
+
+    // installed outside %LOCALAPPDATA% ("Stream Files\IXC Streamer\app\core\ixc-core.exe"): the marker file ixc.home next to "app"
+    // says the settings live in that folder
+    static string HomeConfig() {
+      try { var core = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location); var app = Path.GetDirectoryName(core); var home = app == null ? null : Path.GetDirectoryName(app);
+        return home != null && File.Exists(Path.Combine(home, "ixc.home")) ? Path.Combine(home, "config.json") : null; }
+      catch { return null; } }
 
     // "ixc-core.exe --obs-capabilities <report.json> --config <scratch folder>\config.json": connects to OBS with OBS's own WebSocket settings, writes the read-only
     // capability report and exits. It starts nothing else (no setup, no audio routing, no docks, no chat, no web server), so it never changes OBS, and it
@@ -82,7 +90,7 @@ namespace IXC {
       Settings.Changed += k => { if (k == "diagnostics.verboseLog") Log.Verbose = Settings.Bool(k); if (k.StartsWith("overlays.") || k.StartsWith("chat.") || k.StartsWith("general.")) Hub.Publish("settings", J.D("type", "settings", "key", k, "value", Settings.Value(k))); };
       NetWatch.Init();
       Safe("TTS", () => { if (HasChat) Tts.Init(); });
-      Safe("chat", () => { if (HasChat) { Chat.Init(); Platforms.Init(); SbManager.Init(); } });
+      Safe("chat", () => { if (HasChat) { Chat.Init(); Platforms.Init(); SbManager.Init(); Rewards.Init(); } });
       Safe("routing", Routing.Init);
       Safe("music", () => { if (HasMusic) Music.Init(); });
       Safe("OBS", () => Obs.Init());

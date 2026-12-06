@@ -47,7 +47,7 @@ namespace IXC {
       return platform + ": " + (r.Code > 0 ? r.Code + " " + body : r.Error); }
 
     static string Twitch(string action, string msgId, string userId, string login, int seconds, string reason) {
-      var a = Accounts.Info("twitch"); var me = J.Str(a, "userId", ""); var chan = Platforms.Twitch.Channel.Trim().TrimStart('#').ToLowerInvariant();
+      var a = Accounts.Info("twitch"); var me = J.Str(a, "userId", ""); var chan = Platforms.Twitch.Login;
       var scopes = J.List(a, "scopes"); var need = action == "delete" ? "moderator:manage:chat_messages" : "moderator:manage:banned_users";
       if (scopes.Count > 0 && !scopes.Contains(need)) return "Sign in to Twitch again: IXC needs the moderation permission (" + need + ")";
       string bid; lock (twitchIds) twitchIds.TryGetValue(chan, out bid);

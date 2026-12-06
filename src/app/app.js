@@ -12,7 +12,10 @@ window.App = (() => {
     ['', '', 'Audio & Music'], ['music', '🎵', 'Music'], ['requests', '🙋', 'Song requests'], ['audio', '🎚️', 'Audio routing'], ['tts', '🔊', 'Chat voice (TTS)'], ['voices', '🎙️', 'Voices for people'],
     ['', '', 'More'], ['overlays', '🖼️', 'Overlays & docks'], ['phone', '📱', 'Phone remote'],
     ['', '', 'System'], ['settings', '⚙️', 'Settings'], ['streamerbot', '🤖', 'Streamer.bot'], ['check', '🩺', 'Updates & diagnostics']];
-  function navHtml() { $('navList').innerHTML = NAV.map(([id, ic, t]) => id ? `<a href="#${id}" data-p="${id}"><span class="ic" aria-hidden="true">${ic}</span>${esc(t)}<span class="badge" hidden></span></a>` : `<div class="grp">${esc(t)}</div>`).join(''); }
+  // the one OBS panel: the things used during a stream are tabs at the top, everything else is behind the menu button
+  const TABS = [['chat', '💬 Chat'], ['music', '🎵 Music'], ['requests', '🙋 Requests'], ['home', '🏠 Home']];
+  function tabsHtml() { if (!DOCK) return; const t = document.createElement('nav'); t.id = 'dockTabs'; t.setAttribute('aria-label', 'Panel'); t.innerHTML = TABS.map(([id, label]) => `<a href="#${id}" data-t="${id}">${esc(label)}</a>`).join(''); $('menuBtn').after(t); }
+  function navHtml() { tabsHtml(); $('navList').innerHTML = NAV.map(([id, ic, t]) => id ? `<a href="#${id}" data-p="${id}"><span class="ic" aria-hidden="true">${ic}</span>${esc(t)}<span class="badge" hidden></span></a>` : `<div class="grp">${esc(t)}</div>`).join(''); }
   // ---------- live state ----------
   const link = IXC.connect({ role: 'app', topics: ['status', 'music.state', 'tts', 'remote', 'accounts', 'viewers', 'settings', 'reload'], onState, on: onMsg });
   function onState(up) { S.up = up; $('connPill').className = 'pill st-' + (up ? 'connected' : 'reconnecting'); $('connPill').innerHTML = '<i></i>' + (up ? 'IXC running' : 'IXC not running - reconnecting'); if (up) reload(); }
@@ -45,9 +48,9 @@ window.App = (() => {
   // ---------- navigation ----------
   function page(id, title, render) { pages[id] = { title, render }; }
   function route() {
-    const h = (location.hash || '#home').slice(1); const [id, qs] = h.split('?'); const p = pages[id] || pages.home; current = id; listeners = []; held.clear();
-    document.querySelectorAll('#navList a').forEach(a => a.classList.toggle('sel', a.dataset.p === id)); $('pageTitle').textContent = p.title; document.title = p.title + ' - IXC';
-    $('nav').classList.remove('open'); const main = $('main'); main.innerHTML = ''; main.scrollTop = 0;
+    const h = (location.hash || (DOCK ? '#chat' : '#home')).slice(1); const [id, qs] = h.split('?'); const p = pages[id] || pages.home; current = id; listeners = []; held.clear();
+    document.querySelectorAll('#navList a').forEach(a => a.classList.toggle('sel', a.dataset.p === id)); document.querySelectorAll('#dockTabs a').forEach(a => a.classList.toggle('sel', a.dataset.t === current)); $('pageTitle').textContent = p.title; document.title = p.title + ' - IXC';
+    $('nav').classList.remove('open'); const main = $('main'); main.innerHTML = ''; main.style.padding = ''; main.scrollTop = 0;
     try { p.render(main, new URLSearchParams(qs || '')); } catch (e) { console.error(e); main.innerHTML = '<div class="banner err">This page had a problem: ' + esc(e.message) + '</div>'; }
     paintHealth(); }
   window.addEventListener('hashchange', route);

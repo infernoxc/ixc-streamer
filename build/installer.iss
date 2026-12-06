@@ -24,7 +24,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputBaseFilename=IXC-Setup-v{#AppVersion}
 SetupIconFile={#SourceDir}\src\core\ixc.ico
-UninstallDisplayIcon={localappdata}\IXC-OBS\app\core\ixc-core.exe
+UninstallDisplayIcon={code:AppHome}\app\core\ixc-core.exe
 UninstallDisplayName=IXC Streamer (Music + ChatBox for OBS)
 Compression=lzma2/max
 SolidCompression=yes
@@ -36,21 +36,66 @@ Uninstallable=yes
 
 [Tasks]
 Name: "startup"; Description: "Start IXC with Windows (recommended - the chat voice, music and phone remote are always ready)"
-Name: "obs"; Description: "Set up OBS automatically (turn on its WebSocket server and add the IXC panels)"
+Name: "obs"; Description: "Set up OBS automatically (turn on its WebSocket server and add the IXC panel)"
 Name: "desktop"; Description: "Desktop icon"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [UninstallRun]
-Filename: "{sysnative}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{localappdata}\IXC-OBS\app\scripts\uninstall.ps1"" -Quiet"; Flags: runhidden waituntilterminated; RunOnceId: "IXCUninstall"
+Filename: "{sysnative}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{code:AppHome}\app\scripts\uninstall.ps1"" -Quiet"; Flags: runhidden waituntilterminated; RunOnceId: "IXCUninstall"
 
 [Run]
-Filename: "{localappdata}\IXC-OBS\app\core\ixc-core.exe"; Description: "Open IXC and finish the setup"; Flags: postinstall nowait skipifsilent; Check: Installed
+Filename: "{code:AppHome}\app\core\ixc-core.exe"; Description: "Open IXC and finish the setup"; Flags: postinstall nowait skipifsilent; Check: Installed
 
 [Code]
 var
-  ModePage: TInputOptionWizardPage; Ok: Boolean; ResultMsg: String;
+  ModePage, SbPage, PluginPage: TInputOptionWizardPage; Ok: Boolean; ResultMsg: String;
+
+function WantSb(): Boolean; begin Result := (SbPage <> nil) and SbPage.Values[0]; end;
+
+// the OBS plugin boxes, in the order they are shown; /plugins=all or /plugins=id,id ticks them from the command line
+function PluginId(I: Integer): String;
+begin
+  case I of
+    0: Result := 'scene-switcher';
+    1: Result := 'aitum-multistream';
+    2: Result := 'aitum-vertical';
+    3: Result := 'move-transition';
+    4: Result := 'autostarter';
+  else Result := 'jrdockie';
+  end;
+end;
+
+function PluginParam(Id: String): Boolean;
+var P: String;
+begin
+  P := ',' + Lowercase(ExpandConstant('{param:plugins|}')) + ',';
+  Result := (P = ',all,') or (Pos(',' + Id + ',', P) > 0);
+end;
+
+function WantPlugins(): String;
+var I: Integer;
+begin
+  Result := '';
+  if PluginPage = nil then Exit;
+  for I := 0 to 5 do
+    if PluginPage.Values[I] then begin
+      if Result <> '' then Result := Result + ',';
+      Result := Result + PluginId(I);
+    end;
+end;
+
+// the same rule as scripts\ixc-home.ps1: an earlier "Stream Files" install keeps its folder; ticking Streamer.bot chooses it
+function AppHome(Param: String): String;
+var S: AnsiString; H: String;
+begin
+  Result := ExpandConstant('{localappdata}\IXC-OBS');
+  H := '';
+  if LoadStringFromFile(Result + '\home.txt', S) then H := Trim(String(S));
+  if (H <> '') and FileExists(H + '\ixc.home') then Result := H
+  else if WantSb() then Result := ExpandConstant('{sd}\Stream Files\IXC Streamer');
+end;
 
 function Installed(): Boolean; begin Result := Ok; end;
 
@@ -70,12 +115,26 @@ begin
 end;
 
 procedure InitializeWizard();
+var I: Integer;
 begin
   ModePage := CreateInputOptionPage(wpLicense, 'How do you want to install IXC?', 'Most people choose Express.',
     'Express sets everything up for you. Advanced lets you choose what IXC changes on this PC.', True, False);
   ModePage.Add('Express (recommended) - install, start IXC with Windows and set up OBS automatically');
   ModePage.Add('Advanced - choose the options yourself');
   ModePage.SelectedValueIndex := 0;
+  SbPage := CreateInputOptionPage(ModePage.ID, 'Streamer.bot (optional)', 'IXC works without it. Tick it only if you want Streamer.bot too.',
+    'Setup downloads Streamer.bot from streamer.bot (or uses the copy you already have), switches on its WebSocket server, adds OBS to it and links IXC to it. IXC and a new Streamer.bot go into "Stream Files" on your Windows drive. You still sign in to your platforms inside Streamer.bot yourself.', False, False);
+  SbPage.Add('Also install and set up Streamer.bot');
+  SbPage.Values[0] := ExpandConstant('{param:streamerbot|0}') = '1';
+  PluginPage := CreateInputOptionPage(SbPage.ID, 'OBS plugins (optional)', 'Tick the ones you want. Plugins you already have are left as they are.',
+    'Setup downloads each ticked plugin from its author and checks the file before installing it. Needs OBS 32 or newer. Your stream keys, scenes and macros are not touched: set those up inside OBS.', False, False);
+  PluginPage.Add('Advanced Scene Switcher - automate scene changes (large download, about 155 MB)');
+  PluginPage.Add('Aitum Multistream - stream to several platforms at once');
+  PluginPage.Add('Aitum Vertical - a second, vertical canvas');
+  PluginPage.Add('Move Transition - animated transitions');
+  PluginPage.Add('Autostarter - start programs together with OBS');
+  PluginPage.Add('JrDockie - save and load OBS dock layouts');
+  for I := 0 to 5 do PluginPage.Values[I] := PluginParam(PluginId(I));
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
@@ -119,7 +178,10 @@ begin
     if not WizardIsTaskSelected('obs') then Args := Args + ' -NoObs';
     if WizardIsTaskSelected('desktop') then Args := Args + ' -Desktop';
   end;
+  if WantSb() then Args := Args + ' -StreamerBot';
+  if WantPlugins() <> '' then Args := Args + ' -Plugins "' + WantPlugins() + '"';
   WizardForm.StatusLabel.Caption := 'Setting up IXC (stopping the old version, backing up your settings, starting IXC)...';
+  if WantPlugins() <> '' then WizardForm.StatusLabel.Caption := 'Setting up IXC and downloading the OBS plugins (this can take a few minutes)...';
   Ok := Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'), Args, '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
   ResultMsg := ReadReport(Report);
   if not Ok then begin

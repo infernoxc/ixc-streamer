@@ -416,31 +416,58 @@ namespace IXC {
       var d = J.Parse(r.Body); tok = J.Str(d, "access_token", null); until = DateTime.Now.AddSeconds(J.Int(d, "expires_in", 3600) - 120); return tok; }
     static Dictionary<string, object> Api(string path, string t) { var r = Http.Request("GET", "https://api.spotify.com/v1/" + path, null, null, new Dictionary<string, string> { { "Authorization", "Bearer " + t } }, 12000); if (!r.Ok) { var e = new WebExceptionLike(r.Code, r.Error ?? ("HTTP " + r.Code)); throw e; } return J.Parse(r.Body); }
     class WebExceptionLike : Exception { public int Code; public WebExceptionLike(int c, string m) : base(m) { Code = c; } }
+    static string Web { get { return Ep.Get("spotify_web", "https://open.spotify.com"); } }
+    // what Spotify's public embed player shows for a link: no app keys or sign-in, public items only, at most about 100 songs.
+    // It is not a documented API, so every caller has to cope with null.
+    static Dictionary<string, object> Public(string kind, string id) {
+      try { var r = Http.Get(Web + "/embed/" + kind + "/" + id, 12000); if (!r.Ok) return null;
+        var m = Regex.Match(r.Body ?? "", "<script id=\"__NEXT_DATA__\" type=\"application/json\">(.*?)</script>", RegexOptions.Singleline); if (!m.Success) return null;
+        return J.Obj(J.Parse(m.Groups[1].Value), "props.pageProps.state.data.entity"); }
+      catch (Exception e) { Log.Warn("music", "Spotify page: " + U.Plain(e)); return null; } }
+    static List<Dictionary<string, object>> PublicTracks(Dictionary<string, object> entity) {
+      var tracks = new List<Dictionary<string, object>>(); var list = entity == null ? null : J.Get(entity, "trackList") as ArrayList; if (list == null) return tracks;
+      foreach (var o in list) { var t = o as Dictionary<string, object>; if (t == null || J.Str(t, "entityType", "track") != "track") continue;
+        var nm = J.Str(t, "title", ""); if (nm.Length == 0) continue;
+        // artists are joined with a comma + no-break space, so a comma inside one artist's name is kept
+        var artist = J.Str(t, "subtitle", "").Split(new[] { ",\u00a0" }, StringSplitOptions.None)[0].Replace('\u00a0', ' ').Trim();
+        tracks.Add(Track(artist, nm, J.Int(t, "duration", 0))); }
+      return tracks; }
+    static Dictionary<string, object> Track(string artist, string name, int ms) { return J.D("kind", "q", "q", (artist.Length > 0 ? artist + " - " : "") + name + " audio", "title", name, "artist", artist, "ms", ms, "from", "spotify"); }
+    static Dictionary<string, object> ListResult(string kind, string title, List<Dictionary<string, object>> tracks) {
+      return J.D("ok", true, "kind", "spotify-" + kind, "items", tracks.Take(150).ToList(), "title", title, "subtitle", tracks.Count + " songs - each is matched on YouTube when its turn comes"); }
     public static Dictionary<string, object> Resolve(string kind, string id) {
       var url = "https://open.spotify.com/" + kind + "/" + id;
       if (kind == "artist" || kind == "episode" || kind == "show") return Music.Fail("unsupported", "Spotify " + kind + " links aren't supported. Use a song, album or playlist link.");
-      string title = null; var o = Http.Get("https://open.spotify.com/oembed?url=" + Uri.EscapeDataString(url), 10000);
+      string title = null; var o = Http.Get(Web + "/oembed?url=" + Uri.EscapeDataString(url), 10000);
       if (o.Ok) title = J.Str(J.Parse(o.Body), "title", null); else if (o.Code == 404 || o.Code == 400) return Music.Fail("notfound", "Spotify doesn't know this " + kind + " (deleted, private, or not available in your country)."); else if (o.Code == 0) return Music.Fail("network", "Couldn't reach Spotify: " + o.Error);
       string t = null, tErr = null; try { t = Token(); } catch (Exception e) { tErr = e.Message; }
       if (kind == "track") {
         string artist = ""; int durMs = 0;
         if (t != null) { try { var tr = Api("tracks/" + id, t); title = J.Str(tr, "name", title); var ar = J.Get(tr, "artists") as ArrayList; if (ar != null && ar.Count > 0) artist = J.Str((Dictionary<string, object>)ar[0], "name", ""); durMs = J.Int(tr, "duration_ms", 0); } catch (Exception e) { tErr = "Spotify API: " + e.Message; } }
+        if (artist.Length == 0) { var pt = Public(kind, id); var pa = pt == null ? null : J.Get(pt, "artists") as ArrayList;
+          if (pa != null && pa.Count > 0) { artist = J.Str(pa[0] as Dictionary<string, object>, "name", ""); durMs = J.Int(pt, "duration", 0); title = J.Str(pt, "name", title); } }
         if (string.IsNullOrEmpty(title)) return Music.Fail("notfound", "Couldn't read this Spotify song.");
         var m = Music.MatchYouTube((artist.Length > 0 ? artist + " - " : "") + title + " audio", durMs); if (m == null) return Music.Fail("notfound", "Couldn't find \"" + title + "\" on YouTube.");
         var res = Music.Ok("spotify-track", J.D("kind", "yt", "id", m["id"], "title", title, "artist", artist, "from", "spotify", "durationSec", durMs / 1000), (artist.Length > 0 ? artist + " - " : "") + title, "Spotify song, playing the YouTube match: " + m["title"]);
         if (artist.Length == 0) res["note"] = "Matched by song title only" + (tErr != null ? " (" + tErr + ")" : " - add Spotify app keys in Settings > Music for exact matches") + ", so it may pick a different version.";
         res["author"] = artist; return res; }
-      if (t == null) return Music.Fail("needs-spotify-app", "\"" + (title ?? "This " + kind) + "\": Spotify " + kind + "s need your own free Spotify app keys (Settings > Music > Spotify)." + (tErr != null ? " " + tErr : ""));
+      var page = Public(kind, id); var shown = PublicTracks(page);
+      if (shown.Count > 0) { var ok = ListResult(kind, title ?? J.Str(page, "name", "Spotify " + kind), shown);
+        if (shown.Count >= 100) ok["note"] = "Spotify's public page shows only the first 100 songs, so a longer " + kind + " is cut there.";
+        return ok; }
+      // the page could not be read: the Web API is the fallback for people who saved their own app keys
+      var blocked = "Spotify wouldn't show the songs in \"" + (title ?? "this " + kind) + "\". Make sure it is public (personal mixes such as Discover Weekly can't be read), then paste the link again.";
+      if (t == null) return Music.Fail("private", blocked + (tErr != null ? " " + tErr : ""));
       try {
-        var tracks = new List<Dictionary<string, object>>(); string next = kind == "playlist" ? "playlists/" + id + "/tracks?limit=100&fields=items(track(name,duration_ms,is_local,artists(name))),next" : "albums/" + id + "/tracks?limit=50";
+        var tracks = new List<Dictionary<string, object>>(); string next = kind == "playlist" ? "playlists/" + id + "/items?limit=100" : "albums/" + id + "/tracks?limit=50";
         int pages = 0; while (next != null && pages++ < 3) { var d = Api(next, t); var items = J.Get(d, "items") as ArrayList;
-          if (items != null) foreach (var o2 in items) { var it = o2 as Dictionary<string, object>; var tr = kind == "playlist" ? J.Obj(it, "track") : it; if (tr == null || J.Bool(tr, "is_local", false)) continue;
+          if (items != null) foreach (var o2 in items) { var it = o2 as Dictionary<string, object>; var tr = kind == "playlist" ? J.Obj(it, "item") ?? J.Obj(it, "track") : it; if (tr == null || J.Bool(tr, "is_local", false)) continue;
             var ar = J.Get(tr, "artists") as ArrayList; var artist = ar != null && ar.Count > 0 ? J.Str((Dictionary<string, object>)ar[0], "name", "") : "";
-            var nm = J.Str(tr, "name", ""); if (nm.Length == 0) continue; tracks.Add(J.D("kind", "q", "q", (artist.Length > 0 ? artist + " - " : "") + nm + " audio", "title", nm, "artist", artist, "ms", J.Int(tr, "duration_ms", 0), "from", "spotify")); }
+            var nm = J.Str(tr, "name", ""); if (nm.Length == 0) continue; tracks.Add(Track(artist, nm, J.Int(tr, "duration_ms", 0))); }
           var nx = J.Str(d, "next", null); next = nx == null ? null : nx.Replace("https://api.spotify.com/v1/", ""); }
         if (tracks.Count == 0) return Music.Fail("empty", "This Spotify " + kind + " has no playable songs.");
-        var res = J.D("ok", true, "kind", "spotify-" + kind, "items", tracks.Take(150).ToList(), "title", title ?? "Spotify " + kind, "subtitle", tracks.Count + " songs - each is matched on YouTube when its turn comes");
+        var res = ListResult(kind, title ?? "Spotify " + kind, tracks);
         if (tracks.Count > 150) res["note"] = "Only the first 150 songs were added."; return res; }
-      catch (WebExceptionLike e) { return Music.Fail(e.Code == 404 ? "private" : "error", e.Code == 404 ? "Spotify won't share this " + kind + ". Private playlists and Spotify's own playlists (Discover Weekly, Top 50...) aren't available to apps. Copy the songs to a public playlist of your own." : "Spotify error: " + e.Message); } }
+      catch (WebExceptionLike e) { return Music.Fail(e.Code == 404 || e.Code == 403 ? "private" : "error", e.Code == 404 || e.Code == 403 ? blocked : "Spotify error: " + e.Message); } }
   }
 }

@@ -11,6 +11,10 @@ window.UI = (() => {
   const num = (n) => n == null ? '–' : Number(n).toLocaleString('en-US');
   const thumb = (it) => it && it.kind === 'yt' && it.id ? `https://i.ytimg.com/vi/${it.id}/mqdefault.jpg` : it && it.id && /^[\w-]{11}$/.test(it.id) ? `https://i.ytimg.com/vi/${it.id}/mqdefault.jpg` : '';
   const pill = (state, label) => `<span class="pill st-${esc(state)}"><i></i>${esc(label ?? STATE[state] ?? state)}</span>`;
+  // a platform's chat reads the same way everywhere: Connected (also while you're simply not live), Connecting, or Not connected
+  const platState = (c) => !c || !c.configured ? 'off' : c.idle ? 'connected' : c.state === 'unavailable' ? 'error' : c.state;
+  const platLabel = (c) => { const s = platState(c); return s === 'error' || s === 'ratelimited' ? 'Not connected' : STATE[s] ?? s; };
+  const platPill = (c) => pill(platState(c), platLabel(c));
   // a chat message as HTML (text is always escaped; emote images only from https)
   function msgHtml(m) {
     const parts = (m.parts && m.parts.length ? m.parts : [{ t: 'text', v: m.text || '' }]).map(p => p.t === 'emote' && /^https:\/\//.test(p.url || '') ? `<img class="em" src="${esc(p.url)}" alt="${esc(p.name)}" title="${esc(p.name)}" loading="lazy" onerror="this.replaceWith(document.createTextNode(this.alt))">` : esc(p.v ?? p.name ?? '')).join('');
@@ -20,5 +24,5 @@ window.UI = (() => {
     m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><p style="margin:0 0 14px">${esc(text)}</p><div class="row" style="justify-content:flex-end"><button class="ghost" data-a="0">Cancel</button><button class="primary" data-a="1">${esc(okLabel || 'OK')}</button></div></div>`;
     document.body.appendChild(m); m.querySelector('[data-a="1"]').focus(); m.onclick = (e) => { const a = e.target.dataset.a; if (a == null && e.target !== m) return; m.remove(); res(a === '1'); };
     m.onkeydown = (e) => { if (e.key === 'Escape') { m.remove(); res(false); } }; }); }
-  return { $, esc, P, STATE, toast, time, num, thumb, pill, msgHtml, qr, confirmBox };
+  return { $, esc, P, STATE, toast, time, num, thumb, pill, platState, platLabel, platPill, msgHtml, qr, confirmBox };
 })();
