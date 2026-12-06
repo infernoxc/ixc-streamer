@@ -28,7 +28,7 @@ jobs:
       - name: Behaviour + browser UI tests
         working-directory: tests
         run: npm test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ui-screenshots
@@ -87,7 +87,7 @@ jobs:
         run: |
           $yt = "$env:YT"; if ($yt -notmatch '^@?[\w.\-]{3,40}$') { $yt = '@LofiGirl' }
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\live.ps1 -YouTube $yt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ixc-windows
