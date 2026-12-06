@@ -33,7 +33,7 @@ with song requests, overlays, and a phone remote that works on mobile data. Made
    - you type your **channel names** (Twitch, Kick, YouTube, Rumble): that's enough to read chat,
    - optional: scan a **QR code** to control IXC from your phone,
    - it **runs a system test**; anything wrong has a **Fix** button.
-5. **Open OBS and stream.** The IXC panels are under **Docks**. IXC sits in the tray (bottom right) and from now on **starts by
+5. **Open OBS and stream.** The IXC panel is under **Docks**. IXC sits in the tray (bottom right) and from now on **starts by
    itself when you open OBS**.
 
 That's all. You never edit files, ports, JSON or firewall rules.
@@ -48,7 +48,7 @@ accounts > Your apps** (one free developer app per platform). Full walkthrough: 
 | 🎚 **Music ducking** | Music fades down smoothly while the voice speaks, then comes back to exactly where it was. |
 | 🎵 **Music** | YouTube search and links, Spotify links (matched on YouTube), your own MP3/FLAC/… folders. Queue, shuffle, repeat, autoplay. Shuffle plays every song once before repeating. Playlists and history. |
 | 🎚 **Audio routing** | Switch the **music** and the **chat voice** on or off **per platform** (for example music on Twitch and YouTube, not on Kick). Uses OBS audio tracks, needs one OBS output per platform (multistream). |
-| 🙋 **Song requests** | `!sr song name` from chat, with who-can-request, cooldowns, limits, banned songs/artists and a maximum length. `!wrongsong` removes your last request. |
+| 🙋 **Song requests** | `!sr song name` from chat or a channel point reward, with tick boxes for who can request, cooldowns, limits, banned songs/artists and a maximum length. `!wrongsong` removes your last request. |
 | ⌨️ **Commands** | `!np` `!queue` `!skip` `!uptime` `!viewers`, ready-made `!commands` `!followage` `!clip` `!discord` `!socials`, and your own (`!discord`, `!socials`…) with permissions, cooldowns, platforms, a different answer per platform and OBS actions (`!brb` → BRB scene). Import from Streamer.bot. |
 | ⏱ **Timers** | Repeating messages ("Follow me everywhere…") every N minutes, only after enough chat, only while live. Never repeats after a reconnect or restart. |
 | 🎉 **Event messages** | Thank-you in chat for follows, subs, gifts, raids, Super Chats and members, with flood protection. |
@@ -73,7 +73,7 @@ accounts > Your apps** (one free developer app per platform). Full walkthrough: 
 - **Neural voices** use Microsoft Edge's "Read aloud" service, which isn't an official API. If it ever stops, IXC switches to the offline Windows voice by itself and tells you.
 - **Reading chat** on Kick and YouTube uses the same public connections their websites use, and these can change. Replying uses the official APIs (you sign in).
 - **Followers:** follower alerts and "followers only" checks work on Twitch (signed in), Kick and Rumble. YouTube doesn't share them.
-- **Spotify** audio can't be streamed. IXC plays the same song from YouTube. Spotify playlists and albums need your own free Spotify app keys (Settings, Advanced).
+- **Spotify** audio can't be streamed. IXC plays the same song from YouTube. Public Spotify playlists and albums need no keys; IXC reads Spotify's public player page, which shows at most the first 100 songs.
 - **TikTok, Instagram and Facebook Live** aren't supported: TikTok has no official chat API, Instagram and Facebook need an app approved by Meta.
 - **Music copyright:** use music you're allowed to stream (for example NCS or StreamBeats). Platforms mute or strike copyrighted music.
 

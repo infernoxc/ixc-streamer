@@ -16,9 +16,12 @@
   body { display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
   header { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; background: var(--bg2); border-bottom: 2px solid var(--red); }
   header b { font-size: 17px; } .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--red); display: grid; place-items: center; font: 900 11px sans-serif; color: #fff; }
-  #conn { margin-left: auto; font-size: 12px; display: flex; gap: 6px; align-items: center; color: var(--dim); } #conn i { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); } #conn.ok i { background: var(--ok); } #conn.bad i { background: var(--err); }
+  #hTts { margin-left: auto; font: 700 12px sans-serif; color: var(--text); background: #26242f; border: 1px solid #3a3846; border-radius: 999px; padding: 7px 11px; white-space: nowrap; } #hTts.on { background: var(--red); border-color: var(--red); color: #fff; } #hTts[hidden] { display: none; } header b { white-space: nowrap; }
+  #conn { font-size: 12px; display: flex; gap: 6px; align-items: center; color: var(--dim); } #conn i { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); } #conn.ok i { background: var(--ok); } #conn.bad i { background: var(--err); }
   main { flex: 1; overflow-y: auto; padding: 12px; -webkit-overflow-scrolling: touch; }
-  nav { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--bg2); border-top: 1px solid var(--line); }
+  nav button { position: relative; } .badge { position: absolute; top: 4px; left: 54%; min-width: 17px; padding: 1px 4px; border-radius: 999px; background: var(--red); color: #fff; font: 800 10px/15px sans-serif; font-style: normal; } .badge[hidden] { display: none; }
+  .al { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; background: #23212b; border-radius: 10px; margin-top: 6px; border-left: 3px solid var(--p, #777); } .al > span { font-size: 19px; } .al .x { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  nav { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg2); border-top: 1px solid var(--line); }
   nav button { background: none; border: 0; color: var(--dim); padding: 9px 0 calc(9px + env(safe-area-inset-bottom)); font: 600 12px sans-serif; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   nav button span { font-size: 20px; } nav button.sel { color: #fff; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; } .card h3 { margin: 0 0 10px; font-size: 15px; }
@@ -37,7 +40,7 @@
   .msg { padding: 7px 9px; border-left: 3px solid var(--p, #777); background: #1e1d26; border-radius: 8px; margin-top: 5px; overflow-wrap: anywhere; } .msg b { color: var(--n, var(--p)); } .msg.alert { border-left-color: #ffb547; }
   .twitch { --p: var(--tw); } .kick { --p: var(--kick); } .youtube { --p: var(--yt); } .rumble { --p: var(--rumble); }
   .em { height: 1.5em; vertical-align: middle; }
-  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; } .chip { padding: 6px 10px; border-radius: 999px; background: #23212b; border: 1px solid #3a3846; font-size: 12px; font-weight: 600; } .chip.off { opacity: .4; text-decoration: line-through; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; } .chip { padding: 6px 10px; border-radius: 999px; background: #23212b; border: 1px solid #3a3846; font-size: 12px; font-weight: 600; } .chip.off { opacity: .4; text-decoration: line-through; } .chip.off2 { opacity: .55; } .chip[data-al]:not(.off2) { background: var(--red); border-color: var(--red); color: #fff; }
   .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 14px; } .kv span:nth-child(odd) { color: var(--dim); }
   .big { font: 800 34px sans-serif; } .ok { color: var(--ok); } .warn { color: var(--warn); } .err { color: var(--err); }
   #center { position: fixed; inset: 0; background: var(--bg); display: none; align-items: center; justify-content: center; text-align: center; padding: 30px; z-index: 50; flex-direction: column; gap: 14px; } #center.show { display: flex; }
@@ -48,9 +51,9 @@
 </style>
 </head>
 <body>
-<header><span class="logo">IXC</span><b>IXC Remote</b><span id="conn"><i></i><span id="connT">Connecting…</span></span></header>
+<header><span class="logo">IXC</span><b>IXC Remote</b><button id="hTts" hidden></button><span id="conn"><i></i><span id="connT">Connecting…</span></span></header>
 <main id="main"></main>
-<nav id="tabs"><button data-t="music" class="sel"><span>🎵</span>Music</button><button data-t="chat"><span>💬</span>Chat</button><button data-t="voice"><span>🔊</span>Voice</button><button data-t="status"><span>📊</span>Status</button></nav>
+<nav id="tabs"><button data-t="music" class="sel"><span>🎵</span>Music</button><button data-t="chat"><span>💬</span>Chat</button><button data-t="voice"><span>🔊</span>Voice</button><button data-t="alerts"><span>🔔</span>Alerts<i class="badge" id="alN" hidden></i></button><button data-t="status"><span>📊</span>Status</button></nav>
 <div id="center"></div>
 <div id="toast"></div>
 <script>
@@ -63,7 +66,7 @@
   if (code) history.replaceState(null, '', location.pathname);   // the one-time code never stays in the address bar / history
   let creds = null; try { creds = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
   let ws = null, attempt = 0, timer = null, authed = false, pcOnline = false, lastMsg = 0, rtt = 0, pingAt = 0, rid = 0, tab = 'music';
-  const waits = new Map(); const st = { music: null, route: null, tts: null, chat: [], plats: {}, viewers: null, status: null, voices: [], hide: new Set() };
+  const waits = new Map(); const st = { music: null, route: null, tts: null, chat: [], plats: {}, viewers: null, status: null, voices: [], hide: new Set(), alerts: [], unread: 0, alertKind: 'all' };
   let toastT; const toast = (t, bad) => { const e = $('toast'); e.textContent = t; e.className = 'show' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => e.className = '', bad ? 4500 : 2500); };
   function conn(state, text) { $('conn').className = state; $('connT').textContent = text; }
   function center(html) { const c = $('center'); if (!html) { c.classList.remove('show'); return; } c.innerHTML = html; c.classList.add('show'); }
@@ -106,7 +109,7 @@
     if (m.reqId && waits.has(m.reqId)) { const w = waits.get(m.reqId); waits.delete(m.reqId); clearTimeout(w.t); w.res(m); }
     switch (m.type) {
       case 'music.state': st.music = m.s; st.route = m.route; if (tab === 'music') paintMusic(); break;
-      case 'tts.state': st.tts = m; if (tab === 'voice') paintVoice(); break;
+      case 'tts.state': st.tts = m; paintHeader(); if (tab === 'voice') paintVoice(); break;
       case 'tts.voices': st.voices = m.voices || []; if (tab === 'voice') paintVoice(true); break;
       case 'chat.history': st.chat = m.messages || []; if (tab === 'chat') paintChat(true); break;
       case 'chat.msg': st.chat.push(m.m); if (st.chat.length > 150) st.chat.shift(); if (tab === 'chat') { addMsg(m.m); paintViewers(); } break;
@@ -115,12 +118,34 @@
       case 'chat.status': st.plats = m.platforms || {}; if (tab === 'chat') paintChips(); if (tab === 'status') paintStatus(); break;
       case 'viewers': st.viewers = m; if (tab === 'status') paintStatus(); if (tab === 'chat') paintViewers(); break;
       case 'status': st.status = m; if (tab === 'status') paintStatus(); break;
-      case 'alert': toast((m.kind === 'follow' ? '💜 ' : '⭐ ') + m.name + ' ' + (m.text || m.kind)); break;
+      case 'alerts.recent': st.alerts = (m.alerts || []).map(fromAlert).concat((m.rewards || []).map(fromReward)).sort((a, b) => b.at - a.at).slice(0, 80); st.alerts = tidy(st.alerts); if (tab === 'alerts') paintAlerts(); break;
+      case 'alert': addAlert(fromAlert(m)); break;
+      case 'rewards.run': if (m.r) addAlert(fromReward(m.r)); break;
       case 'error': toast(m.error, true); break;
     } }
   // ---------- tabs ----------
   $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('sel', x === b)); paint(); };
-  function paint() { ({ music: paintMusic, chat: () => paintChat(true), voice: () => paintVoice(true), status: paintStatus })[tab](); }
+  function paint() { ({ music: paintMusic, chat: () => paintChat(true), voice: () => paintVoice(true), alerts: paintAlerts, status: paintStatus })[tab](); }
+  // chat voice on / off, one tap from every tab
+  function paintHeader() { const b = $('hTts'), s = (st.tts || {}).settings; if (!s) return; b.hidden = false; b.textContent = s.enabled ? '🔊 TTS on' : '🔇 TTS off'; b.classList.toggle('on', !!s.enabled); b.setAttribute('aria-pressed', !!s.enabled); }
+  $('hTts').onclick = () => { const s = (st.tts || {}).settings; if (s) send({ type: 'settings.set', patch: { 'tts.on': !s.enabled } }); };
+  // alerts: follows, subs, gifts, raids, Super Chats, members and channel point claims in their own list
+  const KINDS = { follow: ['💜', 'followed', 'follow'], sub: ['⭐', 'subscribed', 'sub'], member: ['🏅', 'became a member', 'sub'], gift: ['🎁', 'sent a gift', 'gift'], raid: ['🚀', 'raided', 'raid'], superchat: ['💰', 'sent a Super Chat', 'money'], reward: ['🎟', 'redeemed a reward', 'reward'] };
+  const FILTERS = [['all', 'All'], ['follow', 'Follows'], ['sub', 'Subs & members'], ['gift', 'Gifts'], ['raid', 'Raids'], ['money', 'Super Chats'], ['reward', 'Rewards']];
+  const kindOf = (k) => KINDS[k] || ['🔔', k, 'other'];
+  const fromAlert = (a) => ({ kind: a.kind, platform: a.platform, name: a.name, at: +a.at || Date.now(), what: kindOf(a.kind)[1] + (a.amount ? ' · ' + a.amount : ''), text: a.text || '' });
+  const fromReward = (r) => ({ kind: 'reward', platform: r.platform, name: r.user, at: +r.at || Date.now(), what: 'redeemed ' + r.title, text: (r.input ? r.input + ' - ' : '') + (r.result || ''), bad: r.ok === false, full: true });
+  // a claim arrives twice (as an alert and as the reward's result): keep the one that names the reward and says what happened
+  const same = (a, b) => a.kind === 'reward' && b.kind === 'reward' && !!a.full !== !!b.full && a.platform === b.platform && String(a.name).toLowerCase() === String(b.name).toLowerCase() && Math.abs(a.at - b.at) < 60000;
+  const tidy = (l) => l.filter(a => a.full || !l.some(b => same(a, b)));
+  function addAlert(a) { if (!a.full && st.alerts.some(b => same(a, b))) return; const twin = a.full ? st.alerts.findIndex(b => same(a, b)) : -1; if (twin >= 0) { st.alerts.splice(twin, 1); if (st.unread) st.unread--; }
+    st.alerts.unshift(a); if (st.alerts.length > 80) st.alerts.pop(); toast(kindOf(a.kind)[0] + ' ' + a.name + ' ' + a.what); if (tab === 'alerts') paintAlerts(); else { st.unread++; paintBadge(); } }
+  function paintBadge() { $('alN').hidden = !st.unread; $('alN').textContent = st.unread > 99 ? '99+' : st.unread; }
+  function paintAlerts() { st.unread = 0; paintBadge(); const l = st.alerts.filter(a => st.alertKind === 'all' || kindOf(a.kind)[2] === st.alertKind);
+    const when = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    $('main').innerHTML = `<div class="card"><h3>Alerts</h3><div class="chips">${FILTERS.map(f => `<span class="chip ${st.alertKind === f[0] ? '' : 'off2'}" data-al="${f[0]}">${f[1]}</span>`).join('')}</div>
+      <div id="alList">${l.map(a => `<div class="al ${esc(a.platform)}"><span>${kindOf(a.kind)[0]}</span><div class="x"><b>${esc(a.name)}</b> ${esc(a.what)}${a.text && a.text !== a.what ? `<div class="small ${a.bad ? 'warn' : 'dim'}">${esc(a.text)}</div>` : ''}<div class="dim small"><span class="tag ${esc(a.platform)}">${P[a.platform] ? P[a.platform][1] : 'TEST'}</span> ${when(a.at)}</div></div></div>`).join('') || '<div class="dim">No alerts yet. Follows, subs, gifts, raids, Super Chats and reward claims show here.</div>'}</div></div>`;
+    document.querySelectorAll('[data-al]').forEach(c => c.onclick = () => { st.alertKind = c.dataset.al; paintAlerts(); }); }
   const thumb = (it) => it && it.id && /^[\w-]{11}$/.test(it.id) ? 'https://i.ytimg.com/vi/' + it.id + '/mqdefault.jpg' : '';
   const time = (s) => { s = Math.max(0, Math.floor(+s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   let mAt = 0;
@@ -179,19 +204,23 @@
     const l = v.startsWith('!') && !v.includes(' ') ? (st.cmds || []).filter(c => c.toLowerCase().startsWith(v.toLowerCase())) : [];
     box.innerHTML = l.map(c => `<div data-c="${esc(c)}"><b>${esc(c)}</b><small>${esc((st.from || {})[c] || '')}</small></div>`).join(''); box.classList.toggle('show', l.length > 0); }
   // voice
+  const GROUPS = { edge: 'Built-in voices', azure: 'Azure voices', eleven: 'ElevenLabs', voicebox: 'Voicebox (on your PC)', voicestudio: 'VoiceStudio (on your PC)', sapi: 'Windows (offline)' };
+  function voiceOptions(sel) { const g = {}; st.voices.forEach(v => (g[v.engine] = g[v.engine] || []).push(v));
+    return Object.keys(g).map(e => `<optgroup label="${esc(GROUPS[e] || e)}">${g[e].map(v => `<option value="${esc(v.key)}" ${v.key === sel ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</optgroup>`).join(''); }
   function paintVoice(full) {
     const t = st.tts || {}, s = t.settings || {};
-    if (!full && $('vState')) { $('vState').textContent = !s.enabled ? 'Off' : t.paused ? 'Paused' : t.speaking ? 'Speaking: ' + (t.current ? t.current.user : '') : 'Listening to chat'; $('vQ').innerHTML = (t.queue || []).slice(0, 8).map(h => `<div class="li"><div class="x"><b>${esc(h.text)}</b><span class="dim small">${esc(h.user)}</span></div></div>`).join('') || '<div class="dim">Nothing waiting.</div>'; return; }
+    if (!full && $('vState')) { $('vOn').checked = !!s.enabled; $('vPause').textContent = t.paused ? '▶ Resume' : '⏸ Pause'; if (s.voice && document.activeElement !== $('vVoice')) $('vVoice').value = s.voice; $('vWarn').textContent = s.neural ? '⚠ ' + s.neural : '';
+      $('vState').textContent = !s.enabled ? 'Off' : t.paused ? 'Paused' : t.speaking ? 'Speaking: ' + (t.current ? t.current.user : '') : 'Listening to chat'; $('vQ').innerHTML = (t.queue || []).slice(0, 8).map(h => `<div class="li"><div class="x"><b>${esc(h.text)}</b><span class="dim small">${esc(h.user)}</span></div></div>`).join('') || '<div class="dim">Nothing waiting.</div>'; return; }
     $('main').innerHTML = `<div class="card"><div class="row"><div class="grow"><h3 style="margin:0">Read chat out loud</h3><div class="dim" id="vState"></div></div><label class="sw"><input type="checkbox" id="vOn" ${s.enabled ? 'checked' : ''}><i></i></label></div>
       <div class="ctrl"><button class="b" id="vPause">${t.paused ? '▶ Resume' : '⏸ Pause'}</button><button class="b" id="vSkip">⏭ Skip</button><button class="b" id="vClear">🗑 Clear</button></div></div>
-      <div class="card"><h3>Voice</h3><select id="vVoice">${st.voices.map(v => `<option value="${esc(v.key)}" ${v.key === s.voice ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select>
+      <div class="card"><h3>Voice</h3><select id="vVoice" aria-label="Chat voice">${voiceOptions(s.voice)}</select><div class="small warn" id="vWarn" style="margin-top:6px"></div>
       <div class="dim small" style="margin-top:10px">Volume</div><input type="range" id="vVol" min="0" max="100" value="${s.volume ?? 100}"><div class="dim small">Speed</div><input type="range" id="vSpd" min="-50" max="100" value="${s.speed ?? 0}">
       <button class="b" id="vTest" style="margin-top:8px">▶ Test</button></div>
       <div class="card"><h3>Read from</h3><div class="chips">${Object.keys(P).map(p => `<span class="chip ${(s.platforms || []).includes(p) ? '' : 'off'}" data-tp="${p}">${P[p][0]}</span>`).join('')}</div></div>
       <div class="card"><h3>Waiting</h3><div id="vQ"></div></div>`;
     paintVoice(false);
     const set = (patch) => send({ type: 'settings.set', patch });
-    $('vOn').onchange = () => set({ 'tts.on': $('vOn').checked }); $('vPause').onclick = () => send({ type: t.paused ? 'tts.resume' : 'tts.pause' }); $('vSkip').onclick = () => send({ type: 'tts.skip' }); $('vClear').onclick = () => send({ type: 'tts.clear' });
+    $('vOn').onchange = () => set({ 'tts.on': $('vOn').checked }); $('vPause').onclick = () => send({ type: (st.tts || {}).paused ? 'tts.resume' : 'tts.pause' }); $('vSkip').onclick = () => send({ type: 'tts.skip' }); $('vClear').onclick = () => send({ type: 'tts.clear' });
     $('vVoice').onchange = () => set({ 'tts.voice': $('vVoice').value }); $('vVol').onchange = () => set({ 'tts.volume': +$('vVol').value }); $('vSpd').onchange = () => set({ 'tts.speed': +$('vSpd').value }); $('vTest').onclick = () => send({ type: 'tts.test', voice: $('vVoice').value });
     document.querySelectorAll('[data-tp]').forEach(c => c.onclick = () => { const l = new Set(s.platforms || []); const p = c.dataset.tp; if (l.has(p)) l.delete(p); else l.add(p); set({ 'tts.platforms': [...l] }); }); }
   // status
@@ -201,7 +230,7 @@
       ${pl.map(p => { const x = (v.platforms || {})[p] || {}; return `<div class="row" style="margin-top:8px"><span class="tag ${p}">${P[p][1]}</span><span class="grow dim">${esc(x.state === 'live' ? 'live' : x.state || '')}</span><b>${x.state === 'live' ? Number(x.count).toLocaleString('en-US') : '–'}</b></div>`; }).join('')}</div>
       <div class="card"><h3>Connections</h3><div class="kv"><span>This phone</span><span class="ok">Connected${rtt ? ' · ' + rtt + ' ms' : ''} · remote</span><span>PC (IXC)</span><span>${esc(s.version ? 'IXC ' + s.version : '')}</span>
       <span>OBS</span><span class="${s.obs && s.obs.connected ? 'ok' : 'warn'}">${s.obs ? (s.obs.connected ? 'Connected' : esc(s.obs.detail || 'Not connected')) : ''}</span>
-      ${pl.map(p => { const x = st.plats[p]; return `<span>${P[p][0]}</span><span class="${x.state === 'connected' ? 'ok' : 'warn'}">${esc(x.state === 'connected' ? 'Connected' : x.detail || x.state)}</span>`; }).join('')}
+      ${pl.map(p => { const x = st.plats[p]; return `<span>${P[p][0]}</span><span class="${x.state === 'connected' || x.idle ? 'ok' : 'warn'}">${esc(x.state === 'connected' || x.idle ? 'Connected' : 'Not connected' + (x.detail ? ' - ' + x.detail : ''))}</span>`; }).join('')}
       <span>Health</span><span class="${s.overall === 'healthy' ? 'ok' : 'warn'}">${s.overall === 'healthy' ? 'All good' : esc(((s.issues || [])[0] || {}).message || s.overall || '')}</span></div></div>
       <div class="card"><button class="b" id="logout">Sign this phone out</button></div>`;
     $('logout').onclick = () => { if (!confirm('Sign this phone out? You will need a new QR code.')) return; send({ type: 'remote.logout' }); creds = null; try { localStorage.removeItem(KEY); } catch {} center('<h2>Signed out</h2><p class="dim">Scan a new QR code on the PC to connect again.</p>'); }; }

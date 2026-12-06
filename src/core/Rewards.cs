@@ -83,6 +83,7 @@ namespace IXC {
       switch (J.Str(def, "action", "none")) {
         case "songrequest": {
           if (input.Length == 0) return "no song name was typed";
+          who.Paid = true;
           var wait = new System.Threading.ManualResetEventSlim(false); string why = "no answer"; bool ok = false;
           Action<ChatMsg, bool, string> h = (m, good, reason) => { if (m != who) return; ok = good; why = reason; wait.Set(); };
           SongRequests.Done += h;
@@ -124,8 +125,16 @@ namespace IXC {
       return (tpl ?? "").Replace("{user}", m.Name ?? "someone").Replace("{reward}", title ?? "").Replace("{input}", input ?? "").Replace("{platform}", m.Platform ?? "").Trim(); }
 
     // ---------- create / update the rewards on the platforms ----------
-    public static Dictionary<string, object> Sync() {
-      var list = List(); var res = new List<object>(); bool changed = false;
+    static readonly object syncGate = new object(); static System.Threading.Timer autoT; static volatile bool syncing;
+    public static Dictionary<string, object> LastSync;
+    public static bool CanCreate(string p) { var a = Accounts.Info(p); return a != null && !Accounts.IsInvalid(p) && J.List(a, "scopes").Contains(p == "twitch" ? "channel:manage:redemptions" : "channel:rewards:write"); }
+    // a saved change goes to Twitch / Kick by itself a moment later (only where IXC is signed in and allowed to create rewards)
+    public static void Init() {
+      autoT = new System.Threading.Timer(_ => { try { if (Settings.Bool("rewards.on") && Plats.Any(CanCreate)) Sync(); } catch (Exception e) { Log.Warn("chat", "rewards: " + U.Plain(e)); } });
+      Settings.Changed += k => { if ((k == "rewards.list" || k == "rewards.on") && !syncing) autoT.Change(1500, System.Threading.Timeout.Infinite); }; }
+    public static Dictionary<string, object> Sync() { lock (syncGate) { syncing = true; try { var r = SyncNow(); LastSync = r; Hub.Publish("alerts", J.D("type", "rewards.synced", "sync", r)); return r; } finally { syncing = false; } } }
+    static Dictionary<string, object> SyncNow() {
+      var list = List().Select(d => new Dictionary<string, object>(d)).ToList(); var res = new List<object>(); bool changed = false;
       var tw = Accounts.Info("twitch");
       if (list.Any(d => J.List(d, "platforms").Contains("twitch"))) {
         if (tw == null) res.Add(J.D("platform", "twitch", "ok", false, "error", "connect your Twitch account in IXC first"));
@@ -135,7 +144,13 @@ namespace IXC {
         var ki = Accounts.Info("kick");
         if (ki == null || !J.List(ki, "scopes").Contains("channel:rewards:write")) res.Add(J.D("platform", "kick", "ok", false, "manual", true, "error", "Kick: create rewards with exactly these titles in your Kick dashboard (Channel Points), or turn on \"Let IXC create Kick rewards\" and connect Kick again"));
         else { string err = SyncKick(list, ref changed); res.Add(J.D("platform", "kick", "ok", err == null, "error", err)); } }
-      if (changed) { var al = new ArrayList(); foreach (var d in list) al.Add(d); Settings.Set("rewards.list", al); }
+      if (changed) {
+        // only the platform ids are written back, into the list as it is now (an edit made while talking to the platforms is kept)
+        var al = new ArrayList();
+        foreach (var d in List()) { var c = new Dictionary<string, object>(d); var done = list.FirstOrDefault(x => J.Str(x, "id", "") == J.Str(c, "id", "?"));
+          if (done != null) foreach (var k in new[] { "twitchId", "kickId" }) if (J.Str(done, k, "").Length > 0) c[k] = J.Str(done, k, "");
+          al.Add(c); }
+        Settings.Set("rewards.list", al); }
       return J.D("ok", res.Cast<Dictionary<string, object>>().All(x => J.Bool(x, "ok", false)), "results", res); }
     static string SyncTwitch(List<Dictionary<string, object>> list, string bid, ref bool changed) {
       var mine = Accounts.Helix("GET", "channel_points/custom_rewards?broadcaster_id=" + bid + "&only_manageable_rewards=true", null);
@@ -173,7 +188,7 @@ namespace IXC {
 
     // ---------- API ----------
     public static bool Api(Ctx ctx, string path, string m, System.Collections.Specialized.NameValueCollection q) {
-      if (path == "/api/rewards") { Http.Json(ctx, J.D("rewards", List(), "presets", Presets(), "recent", RecentList(), "sounds", Sounds.Names(), "twitch", Scopes("twitch"), "kick", Scopes("kick"), "stats", J.D("redeemed", Redeemed, "ran", Ran, "failed", Failed, "refunded", Refunded))); return true; }
+      if (path == "/api/rewards") { Http.Json(ctx, J.D("rewards", List(), "presets", Presets(), "recent", RecentList(), "sounds", Sounds.Names(), "twitch", Scopes("twitch"), "kick", Scopes("kick"), "lastSync", LastSync, "stats", J.D("redeemed", Redeemed, "ran", Ran, "failed", Failed, "refunded", Refunded))); return true; }
       if (path == "/api/rewards/sync" && m == "POST") { Http.Json(ctx, Sync()); return true; }
       // other tools (Kick.bot / Streamer.bot "Fetch URL", a test) can hand IXC a claim: platform, title, user, input
       if (path == "/api/rewards/redeem" && m == "POST") {
@@ -182,7 +197,7 @@ namespace IXC {
         OnRedeem(p, J.Str(b, "id", ""), J.Str(b, "rewardId", ""), t, J.Str(b, "user", "someone"), J.Str(b, "login", null), J.Str(b, "userId", ""), J.Str(b, "input", ""), "api");
         Http.Json(ctx, J.D("ok", true)); return true; }
       return false; }
-    static List<Dictionary<string, object>> RecentList() { lock (Recent) return Recent.ToList(); }
+    public static List<Dictionary<string, object>> RecentList() { lock (Recent) return Recent.ToList(); }
     static Dictionary<string, object> Scopes(string p) { var a = Accounts.Info(p); var sc = a == null ? new List<string>() : J.List(a, "scopes");
       return J.D("connected", a != null, "canManage", p == "twitch" ? sc.Contains("channel:manage:redemptions") : sc.Contains("channel:rewards:write")); }
   }

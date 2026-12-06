@@ -47,6 +47,33 @@ Windows voices (offline): install **Hindi** and **English (India)** in Windows S
 3. In IXC, open Chat voice > **Natural voices (Azure Speech)**, paste the region and key, and press **Save**. IXC loads the voice list straight away, which also checks the key.
 4. Pick a voice, type a sentence in **Test sentence** and press **🎧 Preview here**. The preview plays only in the dashboard. It is not queued, not played in OBS, and does not lower the music. **▶ Test on stream** plays through OBS.
 
+## Free voice apps on this PC: Voicebox and VoiceStudio
+
+[Voicebox](https://github.com/jamiepine/voicebox) and [VoiceStudio](https://github.com/debpalash/VoiceStudio) are free, open-source programs that make voices on your own PC. They are separate downloads; IXC doesn't install them and needs no key or account for them.
+
+1. Install the app, open it, and download a voice model inside it (for example Kokoro in Voicebox).
+2. Leave the app open. IXC looks for it about once a minute; **Chat voice** > **Free voice apps on this PC** > **Find voices** looks at once.
+3. Pick a `Voicebox - …` or `VoiceStudio - …` voice, on the PC or on your phone.
+
+- IXC talks to the app on this PC only (Voicebox `http://127.0.0.1:17493`, VoiceStudio `http://127.0.0.1:3900`). A different address can be set under Advanced settings.
+- If the app is closed or a model is missing, the message says so, and the Windows voice reads the message (when "Offline backup voice" is on).
+- Making a voice uses your PC's processor or graphics card, so try it while your game and OBS are running before you rely on it.
+- Each voice model has its own licence. Some, including VoiceStudio's default model, do not allow commercial use; check before using one on a monetised stream.
+
+## ElevenLabs voices (optional)
+
+ElevenLabs is a company's online voice service. You use your own account and API key; IXC calls their official API.
+
+1. On [elevenlabs.io](https://elevenlabs.io) create an account and an API key (it needs permission for Text to Speech and Voices).
+2. In IXC open **Chat voice** > **ElevenLabs voices (optional)**, paste the key and press **Save & test**.
+3. Pick an `ElevenLabs - …` voice as the default voice, or for a person, role or platform.
+
+- Only messages read with an ElevenLabs voice are sent to ElevenLabs.
+- The free plan is small (about 10,000 credits a month), requires credit to ElevenLabs and does not allow commercial use, so a monetised stream needs a paid plan. Check their current terms.
+- If a request fails, the Windows voice reads the message (when "Offline backup voice" is on). A used-up quota pauses ElevenLabs for an hour; a refused key stops it until you press Save.
+- The key is stored encrypted like the Azure key and is never shown again or logged.
+- Not tested against a real ElevenLabs account (automated tests use a stand-in service).
+
 ## Security
 
 - The key is stored in `secrets.dat`, encrypted with Windows DPAPI for your Windows user (the same protection Windows Credential Manager uses). It is never written to `config.json`, logs, diagnostics, error messages, chat, or any API answer. The field is a password box and is cleared after Save.

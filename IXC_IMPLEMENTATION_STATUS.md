@@ -1,5 +1,41 @@
 # IXC Implementation Status
 
+## 2026-12-06 09:10 Version 3.4.0 on the owner's PC, then release
+- Added since the earlier entries: Voicebox and VoiceStudio voices (src/core/LocalVoices.cs, loopback only), optional ElevenLabs (ElevenLabs.cs), phone remote one-tap TTS button, voices grouped by engine and an Alerts tab (phone.html). Tests 38, 39, ui/phone-alerts.
+- Bug found by the full suite and fixed: publishing the voice list on every VoicesChanged() started a second Azure voice-list fetch while a key was being saved (test 32 failed 6/6; now Tts.AnnounceVoices() is only used when a voice app appears; 32 passed 5/5).
+- PASS: npm test 136 tests, 133 pass, 0 fail, 3 skipped (2 Windows only, 1 needs real OBS settings). obs-plugins.test.ps1 9/9, streamerbot-setup.test.ps1 10/10 (PowerShell 7 on Linux).
+- PASS on the owner's PC: build.ps1 -Installer with smoke tests 38/38 (needs the real IXC and OBS closed: the tray supervisor allows one copy per Windows session; first attempt with them open failed test 2b for that reason only). All six OBS plugins downloaded from their authors and matched their SHA-256 in a throw-away folder (PowerShell 5.1); OBS not touched.
+- PASS: fresh backup E:\IXC-Backup-2026-12-06-before-340 (4159 files, SHA-256 identical, IXC home, old data folder, Streamer.bot, OBS appdata, OBS ProgramData) before closing OBS gracefully (OBS had not streamed or recorded) and stopping IXC.
+- PASS: IXC-Setup-v3.4.0.exe /streamerbot=1 /plugins=all over the real install, exit 0. IXC 3.4.0 healthy; Streamer.bot test ok; Streamer.bot log "Connected to OBS"; OBS restarted, IXC connected to OBS at once; OBS dock list is IXC + the owner's own Chat (All) and Music (Kick only); IXC ChatBox / IXC Music removed. songRequests.pointsOnly set to true at the owner's request (the Request a song reward still has to exist on Twitch / Kick).
+- NOT verified: Voicebox / VoiceStudio / ElevenLabs with the real programs or accounts (stand-in services only; neither voice app is installed on the PC), the phone remote on a real phone, real Kick reward claims, reward creation on real Twitch / Kick, clean uninstall + reinstall, sign-in start after a reboot, Spotify audio, two real broadcasts of one YouTube channel.
+- Rollback: install v3.3.3 over it, or restore from the backup folder above.
+
+
+## 2026-12-06 07:30 Upgrade over the owner's real install
+- Before: IXC not running, no sign-in startup entry found, so its OBS panels showed "Couldn't load".
+- Fresh backup E:\IXC-Backup-2026-12-06-before-upgrade (IXC data, Streamer.bot, OBS settings): 3682 files, SHA-256 identical.
+- PASS: IXC-Setup-v3.3.3.exe /streamerbot=1 over the real install, exit 0. IXC now in C:\Stream Files\IXC Streamer; existing D:\OBS\Streamer.bot reused.
+- PASS: all config.json top-level sections identical to before; /api/health healthy; /api/streamerbot/test ok; Streamer.bot log "Connected to OBS"; OBS panels load; task "IXC for OBS" Ready.
+- NOT run: clean uninstall + reinstall (settings kept), sign-in start after a reboot, real Kick reward claim, Spotify audio playback.
+- Follow-up: setup-streamerbot.ps1 reports close-it-first when Streamer.bot is open even if nothing needs changing.
+
+## 2026-12-06 Owner's PC (Windows 11, PowerShell 5.1, OBS 33.0.3, Streamer.bot 1.0.7)
+- Backup E:\IXC-Backup-2026-12-06 (OBS, plugins, IXC data, D:\OBS incl. Streamer.bot): 6900 files, SHA-256 identical. Nothing deleted.
+- Added: automatic Streamer.bot -> OBS connection (data\obs.json, only when empty), confirm-close on first run, find the copy IXC already uses / other drives.
+- PASS: streamerbot-setup.test.ps1 11/11; build.ps1 -Installer with smoke tests 36/36 (before the last script change; rebuilt after with -SkipTests).
+- PASS: fresh Streamer.bot in a test folder set up with no clicks; log shows "Connected to OBS"; IXC test copy /api/streamerbot/test ok.
+- NOT run: IXC-Setup.exe over the real install, uninstall, reinstall (waiting for the owner's yes).
+- Seen: this OBS takes about 100 s to start its WebSocket server and starts the owner's Streamer.bot itself.
+
+## 2026-12-06 Streamer.bot setup, Spotify playlists, song request roles (branch feature/streamerbot-setup, local, not committed or pushed)
+- Optional installer checkbox / install.ps1 -StreamerBot; install into <SystemDrive>\Stream Files; scripts ixc-home.ps1, setup-streamerbot.ps1, sb-capture.ps1.
+- Spotify public playlist/album pages read without keys (checked once against real Spotify: 5, 100 and 18 songs resolved; audio playback not tested).
+- songRequests.who tick boxes (empty = old songRequests.permission); reward claims skip role check and cooldowns. Kick refused claims are not refunded.
+- NOT verified: install.ps1 / uninstall.ps1 run on Windows, installer.iss compile, real Streamer.bot settings and first run, real Kick claims.
+- Tests (Linux/Mono, mock servers): npm test 127 tests, 124 pass, 0 fail, 3 skipped (2 Windows only, 1 needs real OBS settings); ui/song-request-boxes 1/1; tests/streamerbot-setup.test.ps1 9/9 (PowerShell 7, real official ZIP).
+- tests/streamerbot-install.ps1 and the new CI step are written but have never run (Wine does not work here).
+- Next: run CI on Windows (needs approval to push a claude/* branch); on the owner's PC add Streamer.bot's OBS connection once and run sb-capture.ps1.
+
 ## Goal
 Repair platform connections, preserve existing IXC features, stabilize OBS/Aitum workflows,
 reduce resource overhead, and prepare a verified Windows release candidate.

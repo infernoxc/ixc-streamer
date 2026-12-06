@@ -53,7 +53,8 @@ namespace IXC {
         if (Music.Enabled) add(() => Hub.Count("player") > 0 ? Item("player", "Music player", "ok", "The music player is running in OBS", null, null) : Item("player", "Music player", "warn", "The music player source isn't running. If it's hidden in OBS, show it (it is invisible on stream anyway).", "obs.setup", "Repair"));
         if (Chat.Enabled) add(() => Hub.Count("tts") > 0 ? Item("ttsSource", "Chat voice source", "ok", "The chat voice source is running in OBS", null, null) : Item("ttsSource", "Chat voice source", "warn", "The chat voice source isn't running in OBS.", "obs.setup", "Repair"));
         if (Music.Enabled) add(() => { var r = Music.ApplyRoute(Settings.Str("music.routing.mode")).Result; return J.Bool(r, "ok", false) ? Item("audio", "Music audio", "ok", "Music goes to: " + Settings.Str("music.routing.mode").ToUpperInvariant() + " (" + J.Str(r, "tracks", "") + ")", null, null) : Item("audio", "Music audio", "warn", J.Str(r, "error", J.Str(r, "status", "")), "audio.repair", "Repair audio"); }); }
-      add(() => { if (Obs.Running()) return Item("docks", "OBS panels", "ok", "Panels: " + string.Join(", ", Obs.DockTitles().Where(t => t.StartsWith("IXC")).DefaultIfEmpty("(add them with Fix after closing OBS)")), null, null);
+      add(() => { if (Obs.HasOldDocks()) return Item("docks", "OBS panels", "warn", "The old separate IXC ChatBox / IXC Music panels are still in OBS. Close OBS, then merge them into the one IXC panel.", "obs.docks", "Use one panel");
+        if (Obs.Running()) return Item("docks", "OBS panels", "ok", "Panels: " + string.Join(", ", Obs.DockTitles().Where(t => t.StartsWith("IXC")).DefaultIfEmpty("(add them with Fix after closing OBS)")), null, null);
         var dt = Obs.DockTitles(); return dt.Any(x => x.StartsWith("IXC")) ? Item("docks", "OBS panels", "ok", "IXC panels are in OBS (Docks menu)", null, null) : Item("docks", "OBS panels", "warn", "IXC's panels aren't in OBS yet", "obs.docks", "Add panels"); });
       // chat platforms + accounts
       if (Chat.Enabled) {
@@ -95,7 +96,7 @@ namespace IXC {
           case "obs.websocket": { var e = Obs.EnableWebSocket(); return e == null ? Ok("OBS's WebSocket server is on - open OBS and IXC connects by itself") : Fail(e); }
           case "obs.reconnect": Obs.Link.Restart(); return Ok("Reconnecting to OBS");
           case "obs.setup": { if (!Obs.Link.Ready) { var e = Obs.EnableWebSocket(); return Fail(e ?? "Open OBS first - IXC then adds its sources by itself"); } var r = Obs.AutoSetup(true).Result; return J.Bool(r, "ok", false) ? Ok("OBS is set up: " + string.Join(", ", ((List<object>)r["steps"]).Cast<string>())) : Fail(J.Str(r, "error", "")); }
-          case "obs.docks": { var e = Obs.AddDocks(new[] { "app", "chat", "music" }.Where(a => a == "app" || (a == "chat" && Chat.Enabled) || (a == "music" && Music.Enabled))); return e == null ? Ok("IXC's panels were added to OBS - open OBS and find them under Docks") : Fail(e); }
+          case "obs.docks": { var e = Obs.AddDocks(); return e == null ? Ok("OBS now has one IXC panel - open OBS and find it under Docks") : Fail(e); }
           case "streamerbot.reconnect": Platforms.Sb.Restart(); return Ok("Reconnecting to Streamer.bot");
           case "phone.reconnect": Remote.Link.Restart(); return Ok("Reconnecting to the phone relay");
           case "phone.reset": Remote.NewIdentity(); Remote.Link.Restart(); return Ok("New phone address created - scan a new QR code on each phone");

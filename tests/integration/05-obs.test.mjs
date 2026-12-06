@@ -47,7 +47,8 @@ test('OBS: a wrong password is reported, never retried in a tight loop', async (
 });
 
 test('OBS: turning on the WebSocket server and adding the panels (OBS closed)', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ixc-obs-')); const cfgDir = obsConfig(dir, null, '[General]\nX=1\n\n[BasicWindow]\nDockState=abc\n');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ixc-obs-')); const old = [{ title: 'Chat (All)', url: 'http://localhost:8767/chat/chat.html?dock=1', uuid: 'mine' }, { title: 'IXC', url: 'http://localhost:1/app/?dock=1', uuid: 'keepme' }, { title: 'IXC ChatBox', url: 'http://localhost:1/c', uuid: 'a' }, { title: 'IXC Music', url: 'http://localhost:1/m', uuid: 'b' }];
+  const cfgDir = obsConfig(dir, null, '[General]\nX=1\n\n[BasicWindow]\nDockState=abc\nExtraBrowserDocks=' + JSON.stringify(old) + '\n');
   const c = await startCore({ dir, config: { obs: { websocketUrl: 'auto' } } }); cleanup.push(() => c.stop());
   let r = await api(c, '/api/repair', { action: 'obs.websocket' }); assert.equal(r.body.ok, true, JSON.stringify(r.body));
   const ws = JSON.parse(fs.readFileSync(path.join(cfgDir, 'plugin_config/obs-websocket/config.json'), 'utf8'));
@@ -57,7 +58,8 @@ test('OBS: turning on the WebSocket server and adding the panels (OBS closed)', 
   r = await api(c, '/api/repair', { action: 'obs.docks' }); assert.equal(r.body.ok, true, JSON.stringify(r.body));
   r = await api(c, '/api/repair', { action: 'obs.docks' }); assert.equal(r.body.ok, true);
   const ini = fs.readFileSync(path.join(cfgDir, 'user.ini'), 'utf8'); const docks = JSON.parse(ini.match(/^ExtraBrowserDocks=(.*)$/m)[1]);
-  assert.deepEqual(docks.map(d => d.title).sort(), ['IXC', 'IXC ChatBox', 'IXC Music'], 'each panel once'); assert.match(ini, /DockState=abc/, 'the rest of OBS\'s settings untouched');
+  assert.deepEqual(docks.map(d => d.title).sort(), ['Chat (All)', 'IXC'], 'one IXC panel, the user\'s own panel kept');
+  const mine = docks.find(d => d.title === 'IXC'); assert.equal(mine.uuid, 'keepme', 'keeps its place in OBS'); assert.match(mine.url, new RegExp(':' + c.port + '/app/\\?dock=1')); assert.match(ini, /DockState=abc/, 'the rest of OBS\'s settings untouched');
   assert.ok(fs.readdirSync(cfgDir).some(f => f.startsWith('user.ini.before-ixc-')), 'backup made');
   const d = (await api(c, '/api/obs/detect')).body; assert.equal(d.websocketEnabled, true); assert.equal(d.usedBefore, true);
 });

@@ -15,7 +15,8 @@ h1, h2, h3, h4 { font-family: var(--head); margin: 0; letter-spacing: .2px; }
 :focus-visible { outline: 2px solid var(--info); outline-offset: 2px; border-radius: 6px; }
 button, .btn { text-decoration: none; font: 600 13px var(--font); color: var(--text); background: var(--card2); border: 1px solid var(--line2); border-radius: var(--r2); padding: 7px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: background .15s, border-color .15s, transform .05s; }
 button:hover { border-color: #55525f; background: #29273349; } button:active { transform: translateY(1px); }
-button.primary { background: var(--red); border-color: var(--red); color: #fff; } button.primary:hover { background: var(--red2); border-color: var(--red2); }
+button.primary, .btn.primary { background: var(--red); border-color: var(--red); color: #fff; } button.primary:hover, .btn.primary:hover { background: var(--red2); border-color: var(--red2); }
+button[hidden] { display: none; }
 button.ghost { background: transparent; } button.small { padding: 4px 9px; font-size: 12px; } button.icon { padding: 6px 8px; }
 button.on { background: var(--red); border-color: var(--red); color: #fff; }
 button:disabled { opacity: .45; cursor: default; transform: none; }

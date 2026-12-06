@@ -93,6 +93,12 @@ test('Twitch rewards: created by IXC, claims from EventSub, a failed song reques
   s = (await api(c, '/api/rewards/sync', {})).body; assert.equal(s.results.find(r => r.platform === 'twitch').ok, true, JSON.stringify(s));
   const list = (await api(c, '/api/settings')).body.values['rewards.list']; assert.equal(list[0].twitchId, 'tw-1'); assert.equal(list[1].twitchId, 'tw-2', 'IXC keeps the Twitch reward ids');
   assert.ok(calls.some(x => x.startsWith('POST reward') && x.includes('"is_user_input_required":true') && x.includes('"cost":500')));
+  // a saved change goes to Twitch by itself, without pressing the sync button
+  const before = calls.filter(x => x.startsWith('POST reward')).length;
+  await settings(c, { 'rewards.list': list.concat([{ title: 'Hydrate!', cost: 100, action: 'message', arg: 'drink water', platforms: ['twitch'] }]) });
+  await until(() => calls.filter(x => x.startsWith('POST reward')).length > before && calls.some(x => x.startsWith('POST reward') && x.includes('Hydrate!')), 10000, 'created by itself');
+  await until(async () => ((await api(c, '/api/settings')).body.values['rewards.list'][2] || {}).twitchId, 8000, 'id kept');
+  await settings(c, { 'rewards.list': list });
   // the claim comes from EventSub; song requests are off -> the points go back
   await until(() => calls.some(x => x === 'sub channel.channel_points_custom_reward_redemption.add'), 10000, 'subscribed to reward claims');
   const back = await until(() => calls.find(x => x.startsWith('PATCH redemption')), 15000, 'refund');

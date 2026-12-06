@@ -97,13 +97,11 @@ The menu on the left:
 ### In OBS
 | Where | Name | What it is |
 |---|---|---|
-| **Docks** menu | **IXC ChatBox** | Chat panel: read, reply, voice on/off, skip |
-| **Docks** menu | **IXC Music** | Music panel: search, queue, play/pause/skip, volume, music destination |
-| **Docks** menu | **IXC** | The full IXC window inside OBS |
+| **Docks** menu | **IXC** | One panel for everything: **Chat**, **Music**, **Requests** and **Home** tabs at the top, the rest under the menu button |
 | Scenes | **IXC Audio** | Holds **IXC Music Player** and **IXC TTS**. Added inside every scene. Don't delete it |
 | Sources | Overlays you added | Browser sources named after the overlay |
 
-If a panel is missing: **Docks** menu, tick it. If it's not listed, **System check > Repair > Add IXC panels to OBS** (with OBS closed).
+If a panel is missing: **Docks** menu, tick it. If it's not listed, **System check > Repair > Add IXC panel to OBS** (with OBS closed).
 
 ### The tray icon (bottom right)
 Right-click: **Open IXC**, **System check**, **Connect phone**, **Restart IXC**, **Open logs folder**, **Quit IXC**.
@@ -156,11 +154,11 @@ has the steps and the exact address to register:
 Secrets are saved encrypted on your PC (Windows DPAPI), never shown again, and never leave your PC except to the platform itself.
 Then press **Connect** on each platform. Nothing else is needed: no relay, no Streamer.bot.
 
-Each platform shows its own status, such as **Connected**, **Reconnecting…**, **Not live**, **Offline** or **Sign-in required**. If one platform has a
+Each platform shows its own status, such as **Connected**, **Reconnecting…**, **Not connected**, **Offline** or **Sign-in required**. If one platform has a
 problem, the others keep working. YouTube chat appears when you go live; IXC checks every 30 seconds.
 
 ## 6. Chat
-In the **IXC ChatBox** panel or the **Chat** page:
+In the **IXC** panel's **Chat** tab or the dashboard's **Chat** page:
 1. Messages from all platforms appear in one list, tagged **TWITCH**, **KICK**, **YT**, **RUMBLE**. Click a tag at the top to hide or show that platform.
 2. **Reply:** type at the bottom. The button on the left picks where it goes: **ALL** or one platform. Type `!` for every command (IXC's and
    Streamer.bot's, each labelled), `@` for names. Replies go out with your connected account (see **Your apps** above).
@@ -182,7 +180,7 @@ In the **IXC ChatBox** panel or the **Chat** page:
 Moderators can type `!ttsskip`, `!ttson`, `!ttsoff` (you can turn this off).
 
 ## 8. Music
-1. In the **IXC Music** panel (or **Music** page) search, or paste a YouTube / YouTube Music / Spotify link (song, playlist or album).
+1. In the **Music** tab of the IXC panel (or the **Music** page) search, or paste a YouTube / YouTube Music / Spotify link (song, playlist or album).
    **Enter** adds to the queue, **Shift+Enter** plays now.
 2. **Your own songs:** **Music > Add a music folder**. MP3, M4A, AAC, OGG, OPUS, WAV, FLAC and WEBM files appear in search like YouTube songs.
 3. **Music goes to:** **ALL**, **TWITCH**, **KICK**, **YOUTUBE** or **OFF**. IXC switches the OBS audio tracks of the music player and
@@ -192,15 +190,25 @@ Moderators can type `!ttsskip`, `!ttson`, `!ttsoff` (you can turn this off).
 5. Shuffle, repeat, autoplay similar songs, and **Start music when OBS opens** (continues where it stopped).
 6. The queue is kept by IXC: restarting OBS, IXC or the PC loses nothing.
 
-Spotify playlists/albums need a free Spotify developer app: turn on **Settings > Advanced mode**, then enter the **Spotify app Client ID** and **Client Secret**.
+**Spotify playlists and albums:** paste the share link (**Share > Copy link**). No keys or sign-in are needed. The playlist must be public, personal mixes such as
+Discover Weekly can't be read, and only the first 100 songs are added. Each song plays from its YouTube match.
 
 ## 9. Song requests
 1. **Song requests** page > turn **On**.
 2. Viewers type `!sr song name` or `!sr <YouTube link>` (also `!song`).
-3. Set: who can request, platforms, cooldowns, max waiting (total and per person), longest song, minimum Twitch account age,
+3. Tick who may type `!sr` (everyone, followers, subscribers, VIPs, moderators). Set platforms, cooldowns, max waiting (total and per person), longest song, minimum Twitch account age,
    links and/or song names allowed, banned songs and artists, answer in chat.
 4. Requests show who asked. Play or remove them on the **Song requests** page, the music panel or your phone.
 5. Viewers remove their own last request with `!wrongsong`.
+
+**Song requests for channel points (Kick or Twitch):**
+1. On **Song requests**, tick only **Moderators** (and anyone else who may request for free).
+2. On **Rewards & sounds**, add the **Request a song** reward, set its cost, and tick Kick.
+3. On Kick, create a reward with exactly the same title and viewer text switched on, or let IXC create it (see Rewards & sounds).
+
+Any viewer who claims the reward gets their song added; moderators can still use `!sr`. Cooldowns don't apply to paid requests;
+queue limits, length and banned lists still do. **If a Kick request is refused, IXC can't return the points** (refund it in Kick);
+Twitch points are returned for rewards IXC created.
 
 ## 10. Commands and chat filters
 **Commands** page: built-in `!np`, `!queue`, `!skip`, `!uptime`, `!wrongsong`, `!ttsskip`, `!ttson`, `!ttsoff`, `!viewers`.
@@ -273,7 +281,7 @@ The phone reconnects by itself after network changes, sleep, or an IXC/PC restar
 ## 13. System check, backups, updates
 - **System check > Run check:** OBS, IXC sources, music audio, chat voice, each platform, sign-ins, phone relay, internet, settings, updates.
   Red items have **Fix automatically**.
-- **Repair** tools: **Reconnect everything**, add IXC to OBS again, **Add IXC panels to OBS**, **Reload all overlays and panels**, repair the voice,
+- **Repair** tools: **Reconnect everything**, add IXC to OBS again, **Add IXC panel to OBS**, **Reload all overlays and panels**, repair the voice,
   **Clear caches**, reset settings (keeps your port and addresses).
 - **Backups:** **Back up now** and **Restore**. IXC also backs up before every update.
 - **Export diagnostics:** a ZIP to send when asking for help. No passwords, keys, sign-ins or IP addresses inside.
@@ -285,7 +293,7 @@ Close OBS and run the IXC 3 setup. That's all:
 - settings move over and are backed up first; passwords and keys move into the encrypted store;
 - the music queue is taken over from the old player;
 - the old cloudflared tunnel program is removed. **Phones scan a new QR code once.**
-- The panels are now **IXC ChatBox**, **IXC Music** and **IXC**. If you had added the old URLs yourself as browser sources, they keep working.
+- There is one panel in OBS now: **IXC**. If you had added the old URLs yourself as browser sources, they keep working.
 
 ## 15. Uninstall
 **Windows Settings > Apps > IXC > Uninstall** (or Start menu > **Uninstall IXC**). It removes IXC, its startup entry, the Start menu

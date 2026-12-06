@@ -42,7 +42,7 @@ that look a little different in every version, so for those the steps name the e
 7. **Hotkeys** > find **Save Replay** > click the box > press **F10**.
 8. **Tools** > **WebSocket Server Settings** > tick **Enable WebSocket server**, port **4455**, tick **Enable Authentication**
    > **Show Connect Info** > note the password (IXC finds it by itself; Streamer.bot needs it in Part 3) > **OK**.
-9. Click **OK**, then **File > Exit** (IXC adds its panels while OBS is closed).
+9. Click **OK**, then **File > Exit** (IXC adds its panel while OBS is closed).
 
 ## Part 2 – IXC (5 min)
 
@@ -51,9 +51,7 @@ that look a little different in every version, so for those the steps name the e
    `SHA256SUMS.txt`). Choose **Express setup**.
 3. The **setup assistant** opens in your browser: enter your channel names (Twitch name, YouTube @handle, Kick name) > it sets up
    OBS and tests everything.
-4. Open OBS: menu **Docks** shows **IXC**, **IXC ChatBox**, **IXC Music**. Tick them and drag them where you like.
-
-   ![IXC ChatBox dock](images/chatbox-dock.png) ![IXC Music dock](images/music-dock.png)
+4. Open OBS: menu **Docks** shows **IXC**. Tick it and drag it where you like. Chat, Music and Requests are tabs at the top of it.
 5. In the IXC dashboard (tray icon bottom right > **Open**) > **Updates & diagnostics** > **System check**: everything should be
    green. If something is red, press its **Fix** button.
 

@@ -11,6 +11,7 @@ window.Overlay = (() => {
   function coerce(v, d) { if (typeof d === 'boolean') return v === '1' || v === 'true' || v === true; if (typeof d === 'number') { const n = +v; return isNaN(n) ? d : n; } if (Array.isArray(d)) return Array.isArray(v) ? v : String(v).split(',').filter(Boolean); return String(v); }
   function start(o) {
     const name = o.name; let saved = {}, style = {};
+    window.IXC_OVERLAY_DEFAULTS = o.defaults;   // the dashboard's style editor shows these as the real starting values
     const compute = () => { style = Object.assign({}, o.defaults); for (const k in saved) if (k in o.defaults) style[k] = coerce(saved[k], o.defaults[k]);
       for (const [k, v] of q) if (k in o.defaults) style[k] = coerce(v, o.defaults[k]); applyBase(style); try { o.apply(style); } catch (e) { console.error(e); } };
     compute();

@@ -26,7 +26,7 @@
       $('hBanners').innerHTML = b; const w = $('hWiz'); if (w) w.onclick = () => Wizard.open(true);
       const m = st.music || {}, t = st.tts || {}, ph = st.phone || {}, ch = st.chat || {}, v = st.viewers || {};
       const vRows = plats.filter(p => ch[p] && ch[p].configured).map(p => { const x = (v.platforms || {})[p] || {}; return `<div class="row"><span class="tag ${p}">${P[p].tag}</span><span class="grow">${esc(UI.STATE[x.state] || x.state || '')}</span><b>${x.state === 'live' ? UI.num(x.count) : '–'}</b></div>`; }).join('');
-      const pRows = plats.map(p => { const c = ch[p] || {}; return `<div class="row" style="margin:5px 0"><span class="tag ${p}">${P[p].tag}</span><span class="grow small muted">${esc(c.configured ? (c.detail || '') : 'not set up')}</span>${UI.pill(c.configured ? c.state : 'off')}</div>`; }).join('');
+      const pRows = plats.map(p => { const c = ch[p] || {}; return `<div class="row" style="margin:5px 0"><span class="tag ${p}">${P[p].tag}</span><span class="grow small muted">${esc(c.configured ? (c.detail || '') : 'not set up')}</span>${UI.platPill(c)}</div>`; }).join('');
       $('hGrid').innerHTML =
         card('🎵 Music', `<div style="font-weight:700;min-height:20px">${esc(m.title || 'Nothing playing')}</div><div class="small muted">${m.playing ? 'Playing' : m.title ? 'Paused' : 'Stopped'} · ${m.queue || 0} in queue${m.ducked ? ' · lowered for the chat voice' : ''}${m.player ? '' : ' · ⚠ player not running in OBS'}</div>
           <div class="actions"><button data-m="prev" aria-label="Previous">⏮</button><button data-m="toggle" class="primary" aria-label="Play or pause">${m.playing ? '⏸ Pause' : '▶ Play'}</button><button data-m="next" aria-label="Next">⏭</button><a class="btn" href="#music">Open music</a></div>`) +
@@ -46,9 +46,9 @@
   });
 
   // ======================= CHAT / MUSIC =======================
-  page('chat', 'Chat', (main) => { main.style.padding = '0'; main.innerHTML = `<iframe class="frame" src="/chat/chat.html?dock=1" title="Chat" style="height:100%;border:0;border-radius:0"></iframe>`; });
-  window.addEventListener('hashchange', () => { $('main').style.padding = ''; });
+  page('chat', 'Chat', (main) => { main.style.padding = '0'; main.innerHTML = `<iframe class="frame" src="/chat/chat.html?dock=1${App.DOCK ? '&viewers=1' : ''}" title="Chat" style="height:100%;border:0;border-radius:0"></iframe>`; });
   page('music', 'Music', (main) => {
+    if (App.DOCK) main.style.padding = '0';   // the player needs the whole width of a narrow OBS panel
     main.innerHTML = `<div class="grid2"><iframe class="frame" src="/music/dock.html" title="Music player" style="height:calc(100vh - 140px);min-height:520px"></iframe><div id="mSet"></div></div>`;
     const paint = () => { $('mSet').innerHTML =
       card('🔉 Lower music while the chat voice speaks', ctl.toggle('music.ducking.enabled', 'Music ducking') + ctl.range('music.ducking.level', 'Music volume while speaking', 'percent of the normal music volume', '%') +
@@ -81,9 +81,15 @@
 
   // ======================= SONG REQUESTS =======================
   page('requests', 'Song requests', (main) => {
+    // tick boxes for who may type !sr. Older settings have one "and up" level instead: show it as the matching ticks.
+    function who() { const order = ['everyone', 'follower', 'subscriber', 'vip', 'moderator', 'broadcaster']; let w = S.values['songRequests.who'] || [];
+      if (!w.length) { const i = order.indexOf(S.values['songRequests.permission'] || 'everyone'); w = i <= 0 ? ['everyone'] : order.slice(i); }
+      const opts = [['everyone', 'Everyone'], ['follower', 'Followers (Twitch)'], ['subscriber', 'Subscribers / members'], ['vip', 'VIPs'], ['moderator', 'Moderators'], ['broadcaster', 'Me']];
+      return `<div class="field"><label class="lbl">Who can type !sr<div class="hint">Tick every group that may. Channel point requests work for any viewer, whatever is ticked here. “Viewers need channel points” below overrides these ticks.</div></label><div class="val chipset" data-k="songRequests.who" data-kind="checks">${opts.map(([v, t]) => `<label><input type="checkbox" value="${v}" ${w.includes(v) || v === 'broadcaster' ? 'checked' : ''} ${v === 'broadcaster' ? 'disabled' : ''}>${t}</label>`).join('')}</div></div>`; }
     const paint = () => { main.innerHTML = `<div class="grid2"><div>` +
       card('🙋 Song requests from chat', ctl.toggle('songRequests.enabled', 'Allow song requests', 'viewers type <kbd>!sr song name</kbd> or a YouTube link') + ctl.list('songRequests.commands', 'Commands', 'one per line, e.g. !sr', '!sr') +
-        ctl.select('songRequests.permission', 'Who can request', App.ROLE_OPTS, 'Followers: Twitch only (signed in)') + ctl.checks('songRequests.platforms', 'From which platforms', App.PLAT_OPTS) +
+        who() + ctl.toggle('songRequests.pointsOnly', 'Viewers need channel points', 'On: only you and your moderators can type !sr. Everyone else has to redeem your song reward on <a href="#rewards">Rewards &amp; sounds</a>. YouTube and Rumble have no channel points.') +
+        ctl.checks('songRequests.platforms', 'From which platforms', App.PLAT_OPTS) +
         ctl.toggle('songRequests.replyInChat', 'Answer in chat', '"@name added …" (needs IXC to be able to reply on that platform)')) +
       `<div style="height:14px"></div>` + card('⏱ Limits', ctl.range('songRequests.maxQueue', 'Max requests waiting') + ctl.range('songRequests.maxPerUser', 'Max per person') + ctl.range('songRequests.userCooldownSec', 'Wait between requests (per person)', '', 's') +
         ctl.range('songRequests.cooldownSec', 'Wait between any two requests', '', 's') + ctl.range('songRequests.maxDurationSec', 'Longest song', 'moderators can go over it', 'mmss') + ctl.range('songRequests.minAccountAgeDays', 'Minimum account age', 'Twitch only', 'd') +
@@ -106,13 +112,15 @@
     const paint = () => { const st = (S.status || {}).chat || {}, acc = S.accounts || {};
       $('acc').innerHTML = plats.map(p => { const s = st[p] || {}, a = acc[p] || {}, ac = a.account, fl = a.flow;
         const chan = p === 'rumble' ? `<div class="field"><label class="lbl">Live Stream API link</label><div class="val"><input type="url" id="rumbleUrl" placeholder="${ac ? '(saved - paste a new one to replace it)' : 'https://rumble.com/-livestream-api/get-data?key=…'}"><button id="rumbleSave">Save</button></div></div><div class="actions"><button data-open-url="https://rumble.com/account/livestream-api">Open rumble.com to copy it</button></div>`
-          : ctl.text('platforms.' + p + '.channel', p === 'youtube' ? 'Your channel' : 'Your channel name', p === 'youtube' ? '@yourhandle or channel link' : p === 'twitch' ? 'yourname' : 'your-name');
+          : ctl.text('platforms.' + p + '.channel', 'Channel link or name', p === 'youtube' ? 'https://www.youtube.com/@yourhandle' : p === 'twitch' ? 'https://www.twitch.tv/yourname' : 'https://kick.com/yourname') +
+            (p === 'youtube' ? ctl.text('platforms.youtube.secondLink', 'Vertical stream link (optional)', 'found by itself - paste only if it is missed') : '') +
+            (s.configured && s.link ? `<div class="row small" style="margin:2px 0 4px"><span class="grow muted" style="overflow-wrap:anywhere">${esc(s.link)}</span><button class="small" data-open-url="${esc(s.link)}">Open channel ↗</button></div>` : '');
         const account = p === 'rumble' ? '' : !a.available ? (S.values['general.advanced'] ? `<div class="hint">Replies go through Streamer.bot. Advanced: add your own ${P[p].name} app under <b>Your apps</b> below.</div>` : '') : ac ? `<div class="row" style="margin-top:6px"><span class="grow">Signed in as <b>${esc(ac.displayName || ac.login)}</b>${ac.invalid ? ' <span class="warn">(expired)</span>' : ''}</span>${ac.invalid ? `<button class="primary" data-connect="${p}">Sign in again</button>` : ''}<button data-signout="${p}">Sign out</button></div>`
           : fl && fl.state === 'waiting' ? `<div class="banner info" style="margin-top:6px">${esc(fl.message)}${fl.userCode ? ` - code <b style="font-size:18px;letter-spacing:2px">${esc(fl.userCode)}</b>` : ''}<span class="grow"></span>${fl.url ? `<button data-open-url="${esc(fl.url)}">Open again</button>` : ''}<button data-cancel="${p}">Cancel</button></div>`
           : `<div class="actions"><button class="primary" data-connect="${p}">Connect ${P[p].name} account</button></div>${fl && fl.state === 'failed' ? `<div class="err small">${esc(fl.message)}</div>` : ''}`;
-        return `<div class="card"><div class="plat"><span class="logo2 ${p}">${P[p].tag.slice(0, 2)}</span><div class="grow"><h3 style="margin:0">${P[p].name}</h3><div class="small muted">${esc(s.configured ? s.detail || '' : '')}</div></div>${UI.pill(s.configured ? s.state : 'off')}</div>${s.configured ? `<div class="tiny muted" style="margin:6px 0 2px">Last chat message: ${s.lastMessage ? new Date(s.lastMessage).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'none since IXC started'} · ${ac ? (ac.invalid ? '⚠ sign-in expired - connect again' : 'can reply') : p === 'rumble' ? 'read-only (Rumble has no sending API)' : 'read-only until you connect the account'}</div>` : ''}
+        return `<div class="card"><div class="plat"><span class="logo2 ${p}">${P[p].tag.slice(0, 2)}</span><div class="grow"><h3 style="margin:0">${P[p].name}</h3><div class="small muted">${esc(s.configured ? s.detail || '' : '')}</div></div>${UI.platPill(s)}</div>${s.configured ? `<div class="tiny muted" style="margin:6px 0 2px">Last chat message: ${s.lastMessage ? new Date(s.lastMessage).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'none since IXC started'} · ${ac ? (ac.invalid ? '⚠ sign-in expired - connect again' : 'can reply') : s.sendVia === 'streamerbot' ? 'replies through Streamer.bot' : p === 'rumble' ? 'read-only (Rumble has no sending API)' : 'read-only until you connect the account'}</div>` : ''}
           ${ctl.toggle('platforms.' + p + '.enabled', 'Use ' + P[p].name)}${chan}${account}<div class="hint" style="margin-top:8px">${NOTE[p]}${s.configured && s.sendVia === 'streamerbot' ? '<br>Replies: sent through Streamer.bot ✓' : s.configured && !s.canSend && p !== 'rumble' ? '<br>Replies: ' + esc(s.sendNote) : ''}</div></div>`; }).join('') +
-        `<div class="card"><div class="plat"><span class="logo2 streamerbot">SB</span><div class="grow"><h3 style="margin:0">Streamer.bot <span class="tiny muted">(replies, alerts and platform sign-ins)</span></h3><div class="small muted">${esc((st.streamerbot || {}).detail || '')}</div></div>${UI.pill((st.streamerbot || {}).state || 'off')}</div>
+        `<div class="card"><div class="plat"><span class="logo2 streamerbot">SB</span><div class="grow"><h3 style="margin:0">Streamer.bot</h3><div class="small muted">Replies, alerts and platform sign-ins${(st.streamerbot || {}).detail ? ' · ' + esc(st.streamerbot.detail) : ''}</div></div>${UI.pill((st.streamerbot || {}).state || 'off')}</div>
           ${ctl.select('platforms.streamerbot.mode', 'Use Streamer.bot', [['auto', 'Automatically, when it\'s running'], ['on', 'Always (keep trying)'], ['off', 'Never']])}
           <div class="actions"><button data-go="streamerbot">Streamer.bot settings &amp; status</button></div><div class="hint">Connect your platforms inside Streamer.bot; IXC reads their chat and events and sends your replies through it. IXC's own commands, timers, chat voice, music and OBS controls keep working without it.</div>${S.values['general.advanced'] ? ctl.text('platforms.streamerbot.websocketUrl', 'WebSocket address', 'ws://127.0.0.1:8080/') : ''}</div>`;
       paintApps();
@@ -175,6 +183,7 @@
     status: { name: 'Live status badge', w: 700, h: 70, fields: [['label', 'Label', 'text'], ['showPlatforms', 'Platforms you\'re live on'], ['showViewers', 'Total viewers'], ['showMusic', 'Song playing'], ['showTts', 'Chat voice speaking']] },
   };
   const COMMON = [['font', 'Font', 'text'], ['size', 'Text size', 'num', 10, 80], ['color', 'Text color', 'color'], ['accent', 'Accent color', 'color'], ['bg', 'Background', 'color'], ['bgOpacity', 'Background opacity %', 'num', 0, 100], ['radius', 'Corner roundness', 'num', 0, 40], ['align', 'Align', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']]], ['animation', 'Animation', [['slide', 'Slide'], ['fade', 'Fade'], ['pop', 'Pop'], ['none', 'None']]]];
+  const OV_FONTS = ['Bahnschrift', 'Segoe UI', 'Arial', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia', 'Consolas', 'Impact', 'Poppins', 'Montserrat', 'Roboto', 'Oswald', 'Bebas Neue', 'Rajdhani', 'Orbitron', 'Press Start 2P'];
   page('overlays', 'Overlays', (main, qs) => {
     const sel = qs.get('o') || 'nowplaying';
     main.innerHTML = `<p class="muted" style="margin-top:0">Pick an overlay, style it, then press <b>Add to OBS</b> - IXC puts it into the scene that's on air. Changes apply live, even after it's in OBS.</p>
@@ -182,22 +191,36 @@
       <div class="grid2"><div class="card" id="ovForm"></div><div><div class="preview" style="height:${Math.min(460, OV[sel].h + 60)}px;overflow:hidden"><iframe id="ovPrev" src="/overlay/${sel}.html?preview=1" title="Preview" style="width:100%;height:100%;border:0;background:transparent;color-scheme:normal" allowtransparency="true"></iframe></div>
       <div class="card" style="margin-top:14px"><h3>Use it in OBS</h3><div class="row"><input type="text" readonly id="ovUrl" value="${location.origin}/overlay/${sel}.html" aria-label="Overlay address"><button id="ovCopy">Copy</button></div>
       <div class="actions"><button class="primary" id="ovAdd">➕ Add to OBS (current scene)</button><button id="ovReset">Reset style</button></div><div class="hint" style="margin-top:8px">Size in OBS: ${OV[sel].w}×${OV[sel].h} (drag the edges in OBS to resize). Text files for OBS "Text" sources: <code>${esc(S.outputFolder)}</code></div></div></div></div>`;
-    const o = OV[sel]; let cur = Object.assign({}, S.values['overlays.' + sel] || {});
-    const input = ([k, label, kind, a, b]) => { const v = cur[k];
-      if (Array.isArray(kind)) return `<div class="field"><label class="lbl">${esc(label)}</label><div class="val"><select data-o="${k}">${kind.map(([x, t]) => `<option value="${x}" ${v === x ? 'selected' : ''}>${esc(t)}</option>`).join('')}<option value="" ${v == null ? 'selected' : ''}>(default)</option></select></div></div>`;
-      if (kind === 'text') return `<div class="field"><label class="lbl">${esc(label)}</label><div class="val"><input type="text" data-o="${k}" value="${esc(v ?? '')}" placeholder="(default)"></div></div>`;
-      if (kind === 'num') return `<div class="field"><label class="lbl">${esc(label)}</label><div class="val"><input type="number" data-o="${k}" min="${a}" max="${b}" value="${v ?? ''}" placeholder="(default)"></div></div>`;
-      if (kind === 'color') return `<div class="field"><label class="lbl">${esc(label)}</label><div class="val"><input type="color" data-o="${k}" value="${/^#[0-9a-f]{6}$/i.test(v || '') ? v : '#ffffff'}" style="width:60px;height:34px;padding:2px"><button class="small ghost" data-unset="${k}">default</button></div></div>`;
+    const o = OV[sel]; let cur = Object.assign({}, S.values['overlays.' + sel] || {}), def = {};
+    // every control shows what the overlay really uses: your choice, or else the overlay's own starting value
+    const eff = (k) => cur[k] !== undefined ? cur[k] : def[k];
+    const same = (a, b) => JSON.stringify(Array.isArray(a) ? a.slice().sort() : a) === JSON.stringify(Array.isArray(b) ? b.slice().sort() : b);
+    const opt = (x, t, on) => `<option value="${esc(x)}" ${on ? 'selected' : ''}>${esc(t)}</option>`;
+    const row = (label, html) => `<div class="field"><label class="lbl">${esc(label)}</label><div class="val">${html}</div></div>`;
+    const input = ([k, label, kind, a, b]) => { const v = eff(k);
+      if (k === 'font') { const list = OV_FONTS.includes(v) || !v ? OV_FONTS : [v].concat(OV_FONTS); return row(label, `<select data-o="${k}" aria-label="${esc(label)}">${list.map(f => opt(f, f, f === v)).join('')}</select>`); }
+      if (Array.isArray(kind)) return row(label, `<select data-o="${k}" aria-label="${esc(label)}">${kind.map(([x, t]) => opt(x, t, v === x)).join('')}</select>`);
+      if (kind === 'text') return row(label, `<input type="text" data-o="${k}" aria-label="${esc(label)}" value="${esc(v ?? '')}" placeholder="${esc(def[k] ?? '')}">`);
+      if (kind === 'num') return row(label, `<input type="number" data-o="${k}" aria-label="${esc(label)}" min="${a}" max="${b}" value="${esc(v ?? '')}" placeholder="${esc(def[k] ?? '')}">`);
+      if (kind === 'color') return row(label, `<input type="color" data-o="${k}" aria-label="${esc(label)}" value="${/^#[0-9a-f]{6}$/i.test(v || '') ? v : '#ffffff'}" style="width:60px;height:34px;padding:2px"><code data-hex="${k}">${esc(String(v || '').toUpperCase())}</code><button class="small ghost" data-unset="${k}" title="Back to ${esc(def[k] || '')}" ${cur[k] === undefined ? 'hidden' : ''}>↺ Reset</button>`);
       if (kind === 'plats' || kind === 'kinds') { const opts = kind === 'plats' ? App.PLAT_OPTS : [['follow', 'Follows'], ['sub', 'Subs'], ['gift', 'Gift subs'], ['raid', 'Raids'], ['superchat', 'Super Chats / Rants'], ['member', 'Members']]; const vs = Array.isArray(v) ? v : opts.map(x => x[0]);
         return `<div class="field"><label class="lbl">${esc(label)}</label><div class="val chipset" data-ol="${k}">${opts.map(([x, t]) => `<label><input type="checkbox" value="${x}" ${vs.includes(x) ? 'checked' : ''}>${esc(t)}</label>`).join('')}</div></div>`; }
-      return `<div class="field"><label class="lbl">${esc(label)}</label><div class="val"><select data-o="${k}" data-bool="1"><option value="" ${v == null ? 'selected' : ''}>(default)</option><option value="1" ${v === true ? 'selected' : ''}>Yes</option><option value="0" ${v === false ? 'selected' : ''}>No</option></select></div></div>`; };
-    $('ovForm').innerHTML = `<h3>${esc(o.name)}</h3>` + o.fields.map(input).join('') + '<h3 style="margin-top:16px">Look</h3>' + COMMON.map(input).join('');
+      return row(label, `<select data-o="${k}" data-bool="1" aria-label="${esc(label)}">${opt('1', 'Yes', v === true)}${opt('0', 'No', v === false)}</select>`); };
+    // only controls this overlay actually has are listed
+    const paintForm = () => { const used = (list) => list.filter(f => !Object.keys(def).length || f[0] in def);
+      $('ovForm').innerHTML = `<h3>${esc(o.name)}</h3>` + used(o.fields).map(input).join('') + '<h3 style="margin-top:16px">Look</h3>' + used(COMMON).map(input).join(''); };
+    // the overlay in the preview tells the editor its starting values
+    const ready = (tries) => { if (!$('ovForm') || !$('ovPrev')) return; let d = null; try { d = $('ovPrev').contentWindow.IXC_OVERLAY_DEFAULTS; } catch { }
+      if (d) { def = JSON.parse(JSON.stringify(d)); paintForm(); } else if (tries < 100) setTimeout(() => ready(tries + 1), 100); else paintForm(); };
+    $('ovForm').innerHTML = `<h3>${esc(o.name)}</h3><div class="muted">Loading…</div>`; ready(0);
     let t; const push = () => { clearTimeout(t); t = setTimeout(async () => { const r = await IXC.api('/api/settings', { patch: { ['overlays.' + sel]: cur } }); if (!r.ok) toast(r.error, true); else S.values = r.values; }, 250); };
+    const keep = (k, v) => { if (v === '' || same(v, def[k])) delete cur[k]; else cur[k] = v;
+      const hex = $('ovForm').querySelector(`[data-hex="${k}"]`); if (hex) { hex.textContent = String(eff(k) || '').toUpperCase(); $('ovForm').querySelector(`[data-unset="${k}"]`).hidden = cur[k] === undefined; } };
     $('ovForm').addEventListener('input', (e) => { const el = e.target; const k = el.dataset.o; const lk = el.closest('[data-ol]');
-      if (lk) cur[lk.dataset.ol] = [...lk.querySelectorAll('input:checked')].map(x => x.value);
-      else if (k) { if (el.value === '') delete cur[k]; else cur[k] = el.dataset.bool ? el.value === '1' : el.type === 'number' ? +el.value : el.value; }
+      if (lk) keep(lk.dataset.ol, [...lk.querySelectorAll('input:checked')].map(x => x.value));
+      else if (k) keep(k, el.value === '' ? '' : el.dataset.bool ? el.value === '1' : el.type === 'number' ? +el.value : el.value);
       push(); });
-    $('ovForm').addEventListener('click', (e) => { const u = e.target.dataset.unset; if (u) { delete cur[u]; push(); } });
+    $('ovForm').addEventListener('click', (e) => { const u = e.target.dataset.unset; if (u) { delete cur[u]; paintForm(); push(); } });
     $('ovCopy').onclick = async () => { try { await navigator.clipboard.writeText($('ovUrl').value); toast('Copied'); } catch { $('ovUrl').select(); } };
     $('ovReset').onclick = async () => { cur = {}; await IXC.api('/api/settings', { patch: { ['overlays.' + sel]: {} } }); App.route(); };
     $('ovAdd').onclick = async (e) => { e.target.disabled = true; const r = await IXC.api('/api/obs/overlay', { name: o.name, path: '/overlay/' + sel + '.html', width: o.w, height: o.h }); e.target.disabled = false; toast(r.ok ? 'Added "' + r.source + '" to the scene "' + r.scene + '"' : (r.error || 'OBS is not connected'), !r.ok); };
@@ -241,8 +264,8 @@
 
   // ======================= CHAT VOICE =======================
   page('tts', 'Chat voice (TTS)', (main) => {
-    const LANGS = [['all', 'All languages'], ['hi', 'Hindi'], ['en-IN', 'English (India)'], ['multi', 'Multilingual'], ['other', 'Other']];
-    const langOf = (v) => v.kind === 'multilingual' ? 'multi' : !v.locale ? 'other' : v.locale.startsWith('hi') ? 'hi' : v.locale === 'en-IN' ? 'en-IN' : 'other';
+    const LANGS = [['all', 'All languages'], ['hi', 'Hindi'], ['en-IN', 'English (India)'], ['multi', 'Multilingual'], ['app', 'Voice apps and ElevenLabs'], ['other', 'Other']];
+    const langOf = (v) => v.kind === 'app' || v.kind === 'elevenlabs' ? 'app' : v.kind === 'multilingual' ? 'multi' : !v.locale ? 'other' : v.locale.startsWith('hi') ? 'hi' : v.locale === 'en-IN' ? 'en-IN' : 'other';
     let langF = 'all'; try { langF = localStorage.getItem('ixc.tts.lang') || 'all'; } catch (e) {}
     const vopts = () => { const cur = S.values && S.values['tts.voice']; return S.voices.filter(v => langF === 'all' || langOf(v) === langF || v.key === cur || v.key === 'local').map(v => [v.key, v.label + (v.isNew ? ' ★' : '')]); };
     const paint = () => { main.innerHTML = `<div class="grid2"><div>` +
@@ -252,13 +275,17 @@
         ctl.select('tts.readMode', 'What to read', [['name', 'Name + message ("Alex says hi")'], ['all', 'Only the message'], ['tts', 'Only messages starting with !tts']]) + ctl.range('tts.speed', 'Speed', '', 'x') + ctl.range('tts.pitch', 'Pitch', 'Azure and online voices only; Windows voices ignore it') + ctl.range('tts.volume', 'Volume', '', '%') +
         ctl.toggle('tts.fallback', 'Offline backup voice', 'if Azure fails, use a Windows voice in the same language (never another language)') +
         `<div class="field"><label class="lbl">Test sentence<div class="hint">Preview plays here only: not on stream, not queued</div></label><div class="val"><input type="text" id="tPhrase" value="Namaste dosto, kya haal hai? Aaj ka match full masti wala hai." maxlength="300"></div></div>` +
-        `<div class="actions"><button id="tPrev">🎧 Preview here</button><button id="tTest">▶ Test on stream</button><button id="tSkip">Skip current</button><button id="tClear">Clear waiting</button></div><div class="hint" id="tEng"></div><div class="hint" id="tOff"></div>`) +
+        `<div class="actions"><button id="tPrev">🎧 Preview here</button><button id="tTest">▶ Test on stream</button><button id="tSkip">Skip current</button><button id="tClear">Clear waiting</button></div><div class="hint" id="tEng"></div><div class="hint warn" id="tNeural" hidden></div><div class="hint" id="tOff"></div>`) +
       `<div style="height:14px"></div>` + card('☁ Natural voices (Azure Speech)', `<div class="hint" style="margin-bottom:8px">Microsoft's own service, with a free tier of about 500,000 characters a month. In the Azure portal create a free <b>Speech</b> resource, then copy its <b>Key</b> and <b>Region</b> here. The key is stored encrypted on this PC and never shown again. New voices (Indian, Hindi, multilingual, soft whisper) appear in the voice list above.</div>` +
         `<div class="field"><label class="lbl">Region</label><div class="val"><input type="text" id="azRegion" placeholder="centralindia" autocomplete="off"></div></div>` +
         `<div class="field"><label class="lbl">Key<div class="hint" id="azState"></div></label><div class="val"><input type="password" id="azKey" placeholder="paste to set or replace" autocomplete="off"></div></div>` +
         `<div class="actions"><button class="primary" id="azSave">Save</button><button id="azTest">Test key</button><button id="azRemove">Remove key</button></div>` +
         ctl.range('tts.azure.timeoutSec', 'Give up after', 'then the Windows voice is used', 's') + ctl.range('tts.azure.retries', 'Retries on network errors') + ctl.range('tts.azure.cooldownSec', 'Pause Azure after 2 errors for', 'no Azure calls meanwhile, then it tries again by itself', 's') +
         ctl.list('tts.pronounce', 'Pronunciation fixes', 'one per line: word=how to say it, e.g. gg=good game or bhai=bhaai')) +
+      `<div style="height:14px"></div>` + card('🖥 Free voice apps on this PC', `<div class="hint" style="margin-bottom:8px"><b>Voicebox</b> and <b>VoiceStudio</b> are free, open-source apps that make natural voices on your own PC: no key, no monthly limit, nothing sent online. Install one, open it, get a voice inside it, then pick it under <b>Default voice</b>. The app must be open while you stream; if it isn't, the Windows voice takes over. Some voice models are for non-commercial use only, so check the licence of the one you pick.</div><div id="tApps"></div>`) +
+      `<div style="height:14px"></div>` + card('✨ ElevenLabs voices (optional)', `<div class="hint" style="margin-bottom:8px">Your own account on elevenlabs.io: create an API key there and paste it here, then pick an ElevenLabs voice under <b>Default voice</b>. Their free plan is small (about 10 minutes of speech a month), needs credit to ElevenLabs and is not for commercial use, so a monetised stream needs a paid plan. If it fails or runs out, the Windows voice takes over.</div>` +
+        `<div class="field"><label class="lbl">API key<div class="hint" id="elState"></div></label><div class="val"><input type="password" id="elKey" placeholder="paste to set or replace" autocomplete="off"></div></div>` +
+        `<div class="actions"><button class="primary" id="elSave">Save &amp; test</button><button id="elRemove">Remove key</button><button data-open-el="1">Open elevenlabs.io</button></div>`) +
       `<div style="height:14px"></div>` + card('🎯 What gets read', ctl.checks('tts.platforms', 'Platforms', App.PLAT_OPTS) + ctl.select('tts.minRole', 'Who', App.ROLE_OPTS) + ctl.toggle('tts.ignoreOwn', 'Skip my own messages') + ctl.toggle('tts.ignoreBots', 'Skip bots (Nightbot, StreamElements…)') +
         ctl.toggle('tts.readEmotes', 'Read emote names') + ctl.toggle('tts.readEmoji', 'Read emoji') + ctl.toggle('tts.readLinks', 'Read links out (otherwise "link")') + ctl.range('tts.maxChars', 'Longest message', 'characters') + ctl.toggle('tts.modControls', 'Moderators can control it', '!ttsskip, !ttson, !ttsoff and the other voice commands')) +
       `<div style="height:14px"></div>` + card('🚦 Busy chat', ctl.range('tts.queueMax', 'Messages waiting at most') + ctl.range('tts.staleSec', 'Skip messages older than', '', 's') + ctl.range('tts.perMinute', 'At most per minute') + ctl.range('tts.userCooldownSec', 'Same person: wait', '', 's')) +
@@ -275,9 +302,19 @@
         if (r.ok) { S.voices = (await IXC.api('/api/tts/voices')).voices; paint(); } };
       $('azTest').onclick = async () => { const r = await IXC.api('/api/tts/azure-test', {}); toast(r.ok ? 'Azure works - ' + r.azure.message : r.error, !r.ok); S.voices = (await IXC.api('/api/tts/voices')).voices; paint(); };
       $('azRemove').onclick = async () => { if (!(await UI.confirmBox('Remove the saved Azure key?', 'Remove'))) return; const r = await IXC.api('/api/tts/azure', { remove: true }); toast(r.ok ? 'Key removed' : r.error, !r.ok); S.voices = (await IXC.api('/api/tts/voices')).voices; paint(); };
+      const elDone = async (r, ok) => { toast(!r.ok ? r.error : r.checkError ? 'Saved, but: ' + r.checkError : ok, !r.ok || !!r.checkError); if (r.ok) { S.voices = (await IXC.api('/api/tts/voices')).voices; paint(); if ($('elState')) $('elState').textContent = r.eleven.message; } };
+      $('elSave').onclick = async () => { const r = await IXC.api('/api/tts/eleven', { key: $('elKey').value }); $('elKey').value = ''; await elDone(r, 'ElevenLabs works - ' + (r.eleven || {}).message); };
+      $('elRemove').onclick = async () => { if (!(await UI.confirmBox('Remove the saved ElevenLabs key?', 'Remove'))) return; await elDone(await IXC.api('/api/tts/eleven', { remove: true }), 'Key removed'); };
+      main.querySelector('[data-open-el]').onclick = () => window.open('https://elevenlabs.io/app/settings/api-keys', '_blank');
+      $('tApps').onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.appPage) { window.open(b.dataset.appPage, '_blank'); return; } if (!b.dataset.appFind) return;
+        b.disabled = true; const r = await IXC.api('/api/tts/apps', { app: b.dataset.appFind }); b.disabled = false; toast(r.ok ? 'Found its voices - pick one under Default voice' : r.error, !r.ok); S.voices = (await IXC.api('/api/tts/voices')).voices; paint(); };
       $('tTest').onclick = () => App.link.send({ type: 'tts.test' }); $('tSkip').onclick = () => App.link.send({ type: 'tts.skip' }); $('tClear').onclick = () => App.link.send({ type: 'tts.clear' });
       live(); };
-    function ttsStatus() { const s = S.tts && S.tts.settings; if ($('azState')) $('azState').textContent = s && s.azure ? s.azure.message : s && s.azureReady ? 'ready' : 'not set up';
+    function ttsStatus() { const s = S.tts && S.tts.settings; const apps = (s && s.apps) || [], box = $('tApps'), sig = JSON.stringify(apps);
+        if (box && box.dataset.sig !== sig) { box.dataset.sig = sig; box.innerHTML = apps.map(a => `<div class="field"><label class="lbl">${esc(a.name)}<div class="hint">${esc(a.message)}</div></label><div class="val"><button data-app-find="${esc(a.id)}">Find voices</button> <button data-app-page="${esc(a.page)}">Get ${esc(a.name)}</button></div></div>`).join(''); }
+        if ($('elState')) $('elState').textContent = s && s.eleven ? s.eleven.message : 'Not set up';
+        if ($('tNeural')) { $('tNeural').textContent = s && s.neural ? '⚠ ' + s.neural : ''; $('tNeural').hidden = !(s && s.neural); }
+        if ($('azState')) $('azState').textContent = s && s.azure ? s.azure.message : s && s.azureReady ? 'ready' : 'not set up';
         if ($('tOff') && s && s.offline) $('tOff').textContent = 'Offline backup: ' + (s.offline.on ? 'on' : 'off') + ' · ' + s.offline.message; }
     function live() { const t = S.tts; if (!t || !$('tQ')) return; const row = (h, extra) => `<div class="item"><span class="tag ${esc(h.platform)}">${esc(P[h.platform] ? P[h.platform].tag : 'TEST')}</span><div class="t"><b>${esc(h.text)}</b><small>${esc(h.user || '')} · ${esc(h.status)}${h.engine ? ' · ' + esc(h.engine) : ''}</small></div>${extra || ''}</div>`;
       $('tNow').innerHTML = t.current ? row(t.current) : `<div class="hint">${t.paused ? 'Paused.' : 'Nothing being read.'} ${t.players ? '' : '⚠ The voice source isn\'t running in OBS.'}</div>`;
@@ -288,7 +325,8 @@
     paint(); on('tts', live);
   });
   page('voices', 'Voices for people', (main, qs) => {
-    const vopts = (sel) => `<option value="">(default voice)</option>` + S.voices.map(v => `<option value="${esc(v.key)}" ${v.key === sel ? 'selected' : ''}>${esc(v.label)}</option>`).join('');
+    const mainVoice = () => { const k = (S.values || {})['tts.voice'], v = S.voices.find(x => x.key === k); return v ? v.label : 'the one on the Chat voice page'; };
+    const vopts = (sel) => `<option value="">Same as main voice (${esc(mainVoice())})</option>` + S.voices.map(v => `<option value="${esc(v.key)}" ${v.key === sel ? 'selected' : ''}>${esc(v.label)}</option>`).join('');
     const row = (scope, key, v, label) => `<tr data-scope="${scope}" data-key="${esc(key)}"><td>${label}</td><td><select data-f="voice">${vopts(v.voice)}</select></td><td><input type="number" data-f="speed" min="-50" max="100" value="${v.speed ?? ''}" placeholder="0" style="width:80px" title="Speed % (+10 = 10% faster)"></td>
       <td><input type="number" data-f="pitch" min="-30" max="30" value="${v.pitch ?? ''}" placeholder="0" style="width:70px"></td><td><input type="number" data-f="volume" min="0" max="100" value="${v.volume ?? ''}" placeholder="100" style="width:70px"></td>
       <td><label class="switch"><input type="checkbox" data-f="enabled" ${v.enabled !== false ? 'checked' : ''} aria-label="Read this person"><i></i></label></td><td><button class="small" data-test="1">▶</button> ${scope === 'user' ? '<button class="small" data-del="1">✕</button>' : ''}</td></tr>`;
@@ -402,7 +440,9 @@
       main.innerHTML = card('🎁 Channel point rewards', ctl.toggle('rewards.on', 'Rewards on', 'When a viewer claims a reward, IXC does what you chose below.') +
         ctl.toggle('rewards.refund', 'Give Twitch points back when it fails', 'For example a song that can\'t be found. Works for rewards IXC created.') + ctl.toggle('rewards.replyOnFail', 'Tell the viewer in chat when it fails') +
         `<div class="banner">${tw.canManage ? '✅ Twitch: IXC may create and manage your rewards.' : tw.connected ? '⚠️ Twitch: connect your Twitch account again (Platforms & Accounts) so IXC may create rewards and see claims.' : 'Twitch: connect your Twitch account in Platforms & Accounts.'} Channel points need Twitch Affiliate or Partner; until then IXC keeps your rewards ready.<br>
-          ${ki.canManage ? '✅ Kick: IXC may create your Kick rewards.' : 'Kick: create rewards with <b>exactly the same titles</b> in your Kick dashboard (Channel Points) - IXC matches them by title. Or turn on the switch below and connect Kick again.'}</div>` +
+          ${ki.canManage ? '✅ Kick: IXC may create your Kick rewards.' : 'Kick: create rewards with <b>exactly the same titles</b> in your Kick dashboard (Channel Points) - IXC matches them by title. Or turn on the switch below and connect Kick again.'}
+          ${tw.canManage && ki.canManage ? '<br>Rewards you save here are created and updated on both by themselves.' : '<br>To have IXC create rewards for you, Twitch and Kick require a sign-in through a free developer app of your own (a one-time setup). <button class="small" id="rApps">Set it up</button>'}
+          ${((info.lastSync || {}).results || []).filter(x => !x.ok && !x.manual).map(x => '<br><span class="warn">' + esc((P[x.platform] || {}).name || x.platform) + ': ' + esc(x.error) + '</span>').join('')}</div>` +
         ctl.toggle('rewards.kickManage', 'Let IXC create Kick rewards', 'Asks Kick for the reward permission on your next Kick sign-in.') +
         (rw.length ? `<table class="t"><tr><th>On</th><th>Reward</th><th>Cost</th><th>Does</th><th>Where</th><th></th></tr>${rw.map((r, i) => `<tr>
           <td><label class="switch"><input type="checkbox" data-ren="${i}" ${r.enabled !== false ? 'checked' : ''} aria-label="On"><i></i></label></td>
@@ -464,6 +504,7 @@
         const l = snd.slice(); if (i < 0) l.push(s); else l[i] = s; if (await save('sounds.list', l)) App.closeModal(); }; }
     main.onclick = async (e) => { const t = e.target, d = t.dataset;
       if (t.id === 'rAdd') editReward(-1); if (d.red) editReward(+d.red); if (t.id === 'sAdd') editSound(-1); if (d.sed) editSound(+d.sed);
+      if (t.id === 'rApps') { await save('general.advanced', true); location.hash = '#accounts'; return; }
       if (t.id === 'rPre') { const have = new Set(rw.map(r => r.title.toLowerCase())); const add = (info.presets || []).filter(p => !have.has(p.title.toLowerCase())); if (!add.length) return toast('All ready-made rewards are already added'); save('rewards.list', rw.concat(add)); }
       if (t.id === 'rSync') { t.disabled = true; const r = await IXC.api('/api/rewards/sync', {}); t.disabled = false; (r.results || []).forEach(x => toast((P[x.platform] ? P[x.platform].name : x.platform) + ': ' + (x.ok ? 'rewards created / updated' : x.error), !x.ok)); if (!(r.results || []).length) toast('Choose Twitch or Kick on a reward first', true); load(); }
       if (d.rrm && await UI.confirmBox('Delete the reward "' + rw[+d.rrm].title + '" from IXC? (On Twitch it is turned off at the next update.)', 'Delete')) { const l = rw.slice(); l.splice(+d.rrm, 1); save('rewards.list', l); }
@@ -548,7 +589,7 @@
       <div class="card"><h3>💾 Backups</h3><div class="hint">IXC backs up your settings, sign-ins, phones, commands, voices and queue before every update. Restoring restarts IXC.</div><div class="list" id="bk" style="margin-top:8px"></div><div class="actions"><button id="bkNew">Back up now</button></div></div>
       <div style="height:14px"></div><div class="card"><h3>📦 Diagnostics</h3><div class="hint">Makes a ZIP with logs and system details for support. Passwords, keys and sign-in tokens are never included.</div><div class="actions"><button id="diag">Export diagnostics</button><button data-open="logs">Open logs folder</button></div><div id="diagRes"></div></div>
       <div style="height:14px"></div><div class="card"><h3>📜 Recent events <span class="grow"></span><select id="logArea" style="width:auto"><option value="">All</option>${['app', 'obs', 'chat', 'tts', 'music', 'phone', 'auth', 'net', 'streamerbot', 'overlay', 'update'].map(a => `<option>${a}</option>`).join('')}</select></h3><div class="logs" id="logs"></div></div></div></div>`;
-    const TOOLS = [['connections.all', 'Reconnect everything', 'OBS, chat platforms, phone'], ['obs.setup', 'Repair OBS sources', 'adds the music player and chat voice to OBS again'], ['obs.docks', 'Add IXC panels to OBS', 'needs OBS closed'], ['obs.websocket', 'Repair OBS connection', 'turns on OBS\'s WebSocket server (OBS closed)'],
+    const TOOLS = [['connections.all', 'Reconnect everything', 'OBS, chat platforms, phone'], ['obs.setup', 'Repair OBS sources', 'adds the music player and chat voice to OBS again'], ['obs.docks', 'Add IXC panel to OBS', 'needs OBS closed'], ['obs.websocket', 'Repair OBS connection', 'turns on OBS\'s WebSocket server (OBS closed)'],
       ['audio.repair', 'Repair music audio', 'restores the music volume and the platform switch'], ['tts.repair', 'Repair chat voice', 'clears the queue, restores music volume'], ['music.reload', 'Reload the current song', ''], ['overlay.reload', 'Reload all overlays and panels', ''],
       ['phone.reconnect', 'Reconnect the phone relay', ''], ['streamerbot.reconnect', 'Reconnect Streamer.bot', 'optional'], ['cache.clear', 'Clear caches', ''], ['reinstall', 'Reinstall IXC (keeps your settings)', 'downloads this version again'], ['config.reset', 'Reset all settings', 'a backup is made first']];
     $('tools').innerHTML = TOOLS.map(([a, t, h]) => `<div class="item"><div class="t"><b>${esc(t)}</b><small>${esc(h)}</small></div><button class="small" data-fix="${a}">Run</button></div>`).join('');

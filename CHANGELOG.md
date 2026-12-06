@@ -1,7 +1,27 @@
 # Changelog
 All notable changes are listed here ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org)).
 
-## [Unreleased]
+## [3.4.0] - 2026-12-06
+### Added
+- Optional in the setup: install and set up Streamer.bot (official download with a pinned checksum, or the copy already there), switch on its WebSocket server, add OBS to it when it has no OBS connection, and link IXC to it. The copy IXC already uses is found on any internal drive. IXC and a new Streamer.bot live in `Stream Files` on the Windows drive.
+- Optional in the setup: one tick box each for six OBS plugins (Advanced Scene Switcher, Aitum Multistream, Aitum Vertical, Move Transition, Autostarter, JrDockie), downloaded from their authors and checked against a fixed checksum. Installed plugins are never overwritten; plugin settings and stream keys are not touched. `install.ps1 -Plugins`.
+- YouTube: when the channel has a second live broadcast (a separate vertical stream) its chat is read into the same panel. Found on the channel's Live tab, through YouTube's API when signed in, or from an optional link.
+- Platforms page: channel fields take any channel link (Twitch, Kick, YouTube), with an "Open channel" button.
+- Song requests: tick boxes for who can type `!sr`, and "Viewers need channel points" (only you and moderators can type it; everyone else redeems the reward). Channel point requests skip the request cooldowns.
+- Rewards saved in IXC are created and updated on Twitch / Kick by themselves where IXC is signed in and allowed to (needs your own developer app).
+- Chat voice: voices from the free apps **Voicebox** and **VoiceStudio** on the same PC (found by themselves while the app is open).
+- Chat voice: optional ElevenLabs voices with your own API key.
+- Phone remote: a one-tap TTS on/off button, voices grouped by engine, and an **Alerts** tab (follows, subs, gifts, raids, Super Chats, reward claims).
+### Changed
+- OBS gets one **IXC** panel with Chat, Music, Requests and Home tabs. The old IXC ChatBox / IXC Music panels are removed (System check > Use one panel).
+- A platform that is fine but not live (YouTube, Rumble) shows **Connected**; one that can't be read shows **Not connected**.
+- Overlay styling shows the values really in use instead of "(default)", fonts are a list, colours show their code, and only controls that overlay uses are listed.
+### Fixed
+- Spotify playlist and album links work without a Spotify app or keys (public lists, first 100 songs).
+- Streamer.bot card on the Platforms page no longer squashes its text.
+### Known
+- Microsoft now refuses the free "Edge" online voices (403). IXC says so and uses the Windows voice; for natural voices add a free Azure Speech key or an ElevenLabs key.
+- Not verified live: real Kick reward claims, reward creation on a real Twitch / Kick account, a real ElevenLabs account, real Voicebox / VoiceStudio apps, two real broadcasts of your own channel at once.
 
 ## [3.3.3] - 2026-11-01
 ### Changed

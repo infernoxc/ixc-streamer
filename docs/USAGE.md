@@ -1,8 +1,10 @@
 # Using IXC
 
-Open IXC from the tray icon (bottom right) or the Start menu. In OBS, the **IXC ChatBox**, **IXC Music** and **IXC** panels are under **Docks**.
+Open IXC from the tray icon (bottom right) or the Start menu. In OBS, the **IXC** panel is under **Docks**; Chat, Music and Requests are tabs at its top.
 
 ## Chat
+- A platform shows **Connected** or **Not connected**. In **Platforms & accounts** you can paste your channel link for Twitch, Kick and YouTube.
+- If you stream a separate vertical YouTube broadcast next to the horizontal one, IXC reads both chats into the same list. If it isn't found, paste its link under **Vertical stream link**. Replies go to the main broadcast.
 - All platforms in one list, tagged **TWITCH**, **KICK**, **YT** and **RUMBLE**. Click a platform name at the top to hide or show it in your panel.
 - **Reply:** type at the bottom. The button on the left chooses where it goes: **ALL**, or one platform. Type `!` to get command suggestions and `@` to get name suggestions.
 - **Click a message** to:
@@ -24,12 +26,14 @@ Open IXC from the tray icon (bottom right) or the Start menu. In OBS, the **IXC 
   - busy-chat limits;
   - lists of people and words never to read.
 - **Natural Indian voices:** the Chat voice page has a card **Natural voices (Azure Speech)**. Create a free Speech resource in the Azure portal, paste its region (for example `centralindia`) and key, and press **Save**. IXC then lists the Indian English, Hindi and multilingual voices Azure offers, plus a soft whisper voice. **Speech engine** chooses Automatic (Azure, with a Windows voice in the same language as backup), Azure only, or Windows only. **🎧 Preview here** plays a test sentence in the dashboard only. The key is stored encrypted on your PC and never shown again. Details, fallback rules and a by-ear checklist: [VOICES.md](VOICES.md).
+- **Free voice apps on this PC:** voices from **Voicebox** or **VoiceStudio** show up while the app is open. See [VOICES.md](VOICES.md).
+- **ElevenLabs voices (optional):** paste your own ElevenLabs API key on the Chat voice page. See [VOICES.md](VOICES.md).
 - **Voices for people:** give regulars their own voice, speed and volume. You can also set a voice for moderators, VIPs, subscribers, or a whole platform.
 - **Moderators** can type `!ttsskip`, `!ttson` and `!ttsoff` (you can turn this off). Add more voice and music commands (`!shuffle`, `!volume 40`, `!ttsvoice`, `!ttsvolume`, `!ttsspeed` ...) from Commands > Ready-made commands.
 - **`!tts message`** is read first. Read mode **"Only !tts"** reads nothing else.
 
 ## Music
-- Search, or paste a YouTube or Spotify link (song, playlist or album), in the **IXC Music** panel or under **Music**.
+- Search, or paste a YouTube or Spotify link (song, playlist or album), in the **Music** tab of the IXC panel or under **Music**.
   - Press **Enter** to add to the queue.
   - Press **Shift+Enter** to play now.
 - **Your own songs:** **Music > Add a music folder**. They show up in search like YouTube songs.
@@ -42,9 +46,10 @@ Open IXC from the tray icon (bottom right) or the Start menu. In OBS, the **IXC 
 ## Song requests
 1. Turn them on under **Song requests**.
 2. Viewers type `!sr song name` or `!sr <YouTube link>`. `!song` works too, and you can add your own commands.
-3. Choose who can request, the cooldowns, the maximum number waiting (in total and per person), the longest song allowed, and banned songs and artists.
-4. Requests show who asked. Remove or play them from the **Song requests** page, the music panel or your phone.
-5. Viewers can remove their own last request with `!wrongsong`.
+3. Tick who can type `!sr`. With **Viewers need channel points** on, only you and your moderators can type it; everyone else redeems your song reward (Twitch and Kick only, so create that reward first). Choose the cooldowns, the maximum number waiting (in total and per person), the longest song allowed, and banned songs and artists.
+4. Rewards you save under **Rewards & sounds** are created on Twitch / Kick by themselves when IXC is signed in there (this needs your own free developer app, see **Platforms & accounts**). Without that, create a reward with the same title on the platform yourself.
+5. Requests show who asked. Remove or play them from the **Song requests** page, the music panel or your phone.
+6. Viewers can remove their own last request with `!wrongsong`.
 
 ## Commands
 **Commands** page: turn built-in commands on or off, edit their answers, and add your own.
@@ -58,7 +63,7 @@ Open IXC from the tray icon (bottom right) or the Start menu. In OBS, the **IXC 
 
 ## Overlays
 1. Open **Overlays** and pick one.
-2. Style it: layout, font, colors, size, animation, what to show. The preview updates as you go.
+2. Style it: layout, font, colors, size, animation, what to show. Each control shows the value in use; **↺ Reset** puts a colour back. The preview updates as you go.
 3. Press **Add to OBS (current scene)**. Style changes still apply live after that.
 
 Overlays are transparent and keep showing their last state if IXC restarts. They come back by themselves.
@@ -77,8 +82,11 @@ This uses **Quick connect**: a temporary secure link through Cloudflare's free t
 |---|---|
 | **Music** | Play/pause, skip, volume, queue, add songs, music destination |
 | **Chat** | Chat, watching / chatting counts, platform filter, replies, `!` command list |
-| **Voice** | On/off, pause, skip, voice, volume, platforms |
+| **Voice** | On/off, pause, skip, voice (grouped by engine), volume, speed, platforms |
+| **Alerts** | Follows, subs and members, gifts, raids, Super Chats and reward claims in one list with filters; a badge counts new ones |
 | **Status** | Viewers, connections, latency |
+
+The **TTS on / off** button at the top switches the chat voice with one tap from any tab.
 
 The phone reconnects by itself after network changes and the phone sleeping (and, with a permanent relay, after IXC or the PC restarts).
 
