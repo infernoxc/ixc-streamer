@@ -18,6 +18,7 @@ with song requests and channel point rewards, overlays, and a phone remote that 
 ---
 
 > **New to OBS, IXC or Streamer.bot?** Start with the step-by-step [First-time setup guide](docs/FIRST-TIME-SETUP.md).
+> **Want to know what every feature does, in simple words?** Read [**Every IXC feature, explained**](docs/FEATURES.md).
 
 ## Get started (5 minutes)
 
@@ -87,7 +88,7 @@ Screens below use sample data (made by the automated tests), not a real channel.
 - **Music copyright:** use music you're allowed to stream (for example NCS or StreamBeats). Platforms mute or strike copyrighted music.
 
 ## Documentation
-[Changelog](CHANGELOG.md) · [Chat voices](docs/VOICES.md) · [Step-by-step guide](docs/GUIDE.md) · [Install](docs/INSTALL.md) · [Usage](docs/USAGE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Update & uninstall](docs/UNINSTALL.md) · [All settings](docs/CONFIGURATION.md)
+[**Every feature explained**](docs/FEATURES.md) · [Changelog](CHANGELOG.md) · [Chat voices](docs/VOICES.md) · [Step-by-step guide](docs/GUIDE.md) · [Install](docs/INSTALL.md) · [Usage](docs/USAGE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Update & uninstall](docs/UNINSTALL.md) · [All settings](docs/CONFIGURATION.md)
 · For developers: [Architecture & API](docs/ARCHITECTURE.md) · [Developer setup (relay, sign-in apps)](docs/DEVELOPER-SETUP.md) · [Releasing](docs/RELEASING.md) · [Contributing & tests](CONTRIBUTING.md)
 
 ## Privacy and security
