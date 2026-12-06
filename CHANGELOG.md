@@ -19,6 +19,7 @@ All notable changes are listed here ([Keep a Changelog](https://keepachangelog.c
 ### Fixed
 - Spotify playlist and album links work without a Spotify app or keys (public lists, first 100 songs).
 - Streamer.bot card on the Platforms page no longer squashes its text.
+- Adding the IXC panel to OBS on Windows PowerShell 5.1 could write a broken panel list when OBS already had several panels; it now keeps the list as it was and only changes IXC's panel (new test `tests/obs-docks.test.ps1`).
 ### Known
 - Microsoft now refuses the free "Edge" online voices (403). IXC says so and uses the Windows voice; for natural voices add a free Azure Speech key or an ElevenLabs key.
 - Not verified live: real Kick reward claims, reward creation on a real Twitch / Kick account, a real ElevenLabs account, real Voicebox / VoiceStudio apps, two real broadcasts of your own channel at once.

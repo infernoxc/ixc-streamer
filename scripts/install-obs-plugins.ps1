@@ -27,7 +27,7 @@ $all = @(
      url='https://obsproject.com/forum/resources/jrdockie-save-and-load-window-and-dock-layouts.1955/download'
      sha256='CD06ED92D571143E698DDB403D4ABC9A5D3C7247D2E8A4711FBEBA5C15015B17' }
 )
-if ($Manifest) { $all = @(Get-Content -Raw -LiteralPath $Manifest | ConvertFrom-Json) }   # tests only
+if ($Manifest) { $all = @(Get-Content -Raw -LiteralPath $Manifest | ConvertFrom-Json | ForEach-Object { $_ }) }   # tests only (Windows PowerShell 5.1 returns a JSON array as one object unless it is enumerated)
 if ($List) { return $all }
 $notes = New-Object System.Collections.ArrayList
 $result = @{ installed = @(); present = @(); failed = @(); skipped = @() }

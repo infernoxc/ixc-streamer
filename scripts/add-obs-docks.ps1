@@ -14,7 +14,7 @@ $mine = @('IXC', 'IXC ChatBox', 'IXC Music')
 Copy-Item $ini "$ini.before-ixc-$(Get-Date -f yyyyMMdd-HHmmss).bak"
 $t = [IO.File]::ReadAllText($ini)
 $line = [regex]::Match($t, '(?m)^ExtraBrowserDocks=(.*)$')
-$docks = @(); if ($line.Success -and $line.Groups[1].Value.Trim()) { $docks = @($line.Groups[1].Value | ConvertFrom-Json) }
+$docks = @(); if ($line.Success -and $line.Groups[1].Value.Trim()) { $docks = @($line.Groups[1].Value | ConvertFrom-Json | ForEach-Object { $_ }) }   # Windows PowerShell 5.1 returns a JSON list as ONE object unless it is enumerated
 # one panel only: the old separate ChatBox / Music panels go, the IXC panel keeps its id (OBS remembers its place by it)
 $id = @($docks | ? { $_.title -eq 'IXC' -and $_.uuid } | % { $_.uuid })[0]; if (-not $id) { $id = [guid]::NewGuid().ToString('N') }
 $docks = @($docks | ? { $mine -notcontains $_.title })
