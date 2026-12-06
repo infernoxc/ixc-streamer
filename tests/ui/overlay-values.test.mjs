@@ -29,6 +29,7 @@ test('overlay styles: real starting values, no "(default)", reset restores them'
     await until(async () => (await saved()).animation === undefined, 6000, 'not stored');
     await p.screenshot({ path: 'ui/shots/overlay-values.png' });
     await p.click('#ovReset'); await p.waitForSelector('select[data-o="font"]'); await until(async () => Object.keys(await saved()).length === 0, 6000, 'reset');
+    await until(async () => (await v('font')) === 'Bahnschrift', 6000, 'the page shows the starting font again');   // the page repaints a moment after the settings are cleared
     assert.equal(await v('font'), 'Bahnschrift');
     assert.deepEqual(errors, []);
   } finally { await b.close(); await c.stop(); }
