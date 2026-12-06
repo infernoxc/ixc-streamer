@@ -1,5 +1,10 @@
 # IXC Implementation Status
 
+## 2026-12-06 11:00 v3.4.0 released, then repository polish
+- v3.4.0 merged (PR #18, all CI green after test fixes) and released by the Release workflow run by hand (the session cannot push tags): https://github.com/infernoxc/ixc-streamer/releases/tag/v3.4.0 with IXC-Setup, Suite zip and SHA256SUMS.
+- Docs-only change: README updated for 3.4.0 (extras in setup, voices, channel-points-only requests, phone Alerts, honest limits, sample-data screenshots), .github/dependabot.yml, CODE_OF_CONDUCT.md.
+- NOT done (needs the owner's accounts): code signing certificate, GitHub About box / topics / social preview / branch protection, profile README.
+
 ## 2026-12-06 09:10 Version 3.4.0 on the owner's PC, then release
 - Added since the earlier entries: Voicebox and VoiceStudio voices (src/core/LocalVoices.cs, loopback only), optional ElevenLabs (ElevenLabs.cs), phone remote one-tap TTS button, voices grouped by engine and an Alerts tab (phone.html). Tests 38, 39, ui/phone-alerts.
 - Bug found by the full suite and fixed: publishing the voice list on every VoicesChanged() started a second Azure voice-list fetch while a key was being saved (test 32 failed 6/6; now Tts.AnnounceVoices() is only used when a voice app appears; 32 passed 5/5).
