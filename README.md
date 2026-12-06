@@ -13,6 +13,11 @@ with song requests and channel point rewards, overlays, and a phone remote that 
 
 [**⬇ Download IXC-Setup.exe**](https://github.com/infernoxc/ixc-streamer/releases/latest) · [**📖 Step-by-step guide**](docs/GUIDE.md) · [Install](docs/INSTALL.md) · [How to use](docs/USAGE.md) · [Something wrong?](docs/TROUBLESHOOTING.md)
 
+<p align="center">
+  <a href="https://youtu.be/LnB6nTee6ZI"><img src="docs/images/video-thumbnail.jpg" alt="Watch the IXC Streamer walkthrough on YouTube" width="560"></a><br>
+  <b>▶ <a href="https://youtu.be/LnB6nTee6ZI">Watch the 4½ minute walkthrough</a></b>: what IXC does and exactly how to install it.
+</p>
+
 </div>
 
 ---
