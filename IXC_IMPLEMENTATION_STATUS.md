@@ -438,3 +438,5 @@ Record actual evidence only. Do not mark unverified features complete.
 - Spoken alerts: follow/sub/gift/raid/superchat/member/reward: optional sound file first, then the voice reads a template; one per kind per burst window.
 - Tests: tests/integration/34-rewards-sounds.test.mjs (MOCKED Kick socket, Twitch sign-in/Helix/EventSub) 2/2 pass.
 - NOT verified live: Kick's real reward event name/fields, Kick reward API scopes/endpoints, Streamer.bot reward event payloads, real Twitch Affiliate channel.
+
+- 2026-12-08: README now shows the Download button (v3.4.0 setup) and install steps first; docs/RELEASING.md says to update that link at each release.

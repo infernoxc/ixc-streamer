@@ -2,29 +2,18 @@
 
 <img src="docs/images/banner.png" alt="IXC Streamer - music, chat and chat voice for OBS" width="100%">
 
-[![Download](https://img.shields.io/github/v/release/infernoxc/ixc-streamer?label=download&color=e3141e)](https://github.com/infernoxc/ixc-streamer/releases/latest)
-[![CI](https://github.com/infernoxc/ixc-streamer/actions/workflows/ci.yml/badge.svg)](https://github.com/infernoxc/ixc-streamer/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-e3141e.svg)](LICENSE)
-![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
-![OBS Studio](https://img.shields.io/badge/OBS%20Studio-30%2B-302E31)
+**Twitch, Kick, YouTube and Rumble chat, a chat voice and a music player in one free program for OBS.**
 
-**IXC Streamer = IXC Music + IXC ChatBox in one program.** Twitch, Kick, YouTube and Rumble chat in one place, a chat voice (TTS), a music player
-with song requests and channel point rewards, overlays, and a phone remote that works on mobile data. Made for OBS. **Streamer.bot is optional** (the setup can install and connect it for you).
+<a href="https://github.com/infernoxc/ixc-streamer/releases/download/v3.4.0/IXC-Setup-v3.4.0.exe"><img src="docs/images/download.svg" width="440" alt="Download IXC Streamer for Windows"></a>
 
-[**⬇ Download IXC-Setup.exe**](https://github.com/infernoxc/ixc-streamer/releases/latest) · [**📖 Step-by-step guide**](docs/GUIDE.md) · [Install](docs/INSTALL.md) · [How to use](docs/USAGE.md) · [Something wrong?](docs/TROUBLESHOOTING.md)
+Version 3.4.0, 3 MB. [All versions](https://github.com/infernoxc/ixc-streamer/releases) | [**Step-by-step guide**](docs/GUIDE.md) | [Install](docs/INSTALL.md) | [How to use](docs/USAGE.md) | [Something wrong?](docs/TROUBLESHOOTING.md)
 
 </div>
-
----
-
-> **New to OBS, IXC or Streamer.bot?** Start with the step-by-step [First-time setup guide](docs/FIRST-TIME-SETUP.md).
-> **Want to know what every feature does, in simple words?** Read [**Every IXC feature, explained**](docs/FEATURES.md).
 
 ## Get started (5 minutes)
 
 1. **Install OBS Studio** (free, [obsproject.com](https://obsproject.com)) if you don't have it, and open it once.
-2. **Download IXC:** open [Releases](https://github.com/infernoxc/ixc-streamer/releases/latest), scroll down to **Assets** and click
-   **`IXC-Setup-v<version>.exe`** (the number is the version).
+2. **Download IXC:** press the **Download IXC Streamer** button at the top of this page.
 3. **Run it** from your Downloads folder.
    - If Windows says **"Windows protected your PC"**: click **More info**, then **Run anyway**. (IXC is free and has no paid
      signing certificate. The checksum is in `SHA256SUMS.txt` on the release page.)
@@ -41,6 +30,20 @@ with song requests and channel point rewards, overlays, and a phone remote that 
 That's all. You never edit files, ports, JSON or firewall rules.
 Want IXC to also **reply** in chat (commands, timers, thank-you messages)? Follow the 5-minute steps in IXC > **Platforms &
 accounts > Your apps** (one free developer app per platform). Full walkthrough: [📖 Step-by-step guide](docs/GUIDE.md).
+
+> **New to OBS, IXC or Streamer.bot?** Start with the step-by-step [First-time setup guide](docs/FIRST-TIME-SETUP.md).
+> **Want to know what every feature does, in simple words?** Read [**Every IXC feature, explained**](docs/FEATURES.md).
+
+## About
+
+**IXC Streamer = IXC Music + IXC ChatBox in one program.** Twitch, Kick, YouTube and Rumble chat in one place, a chat voice (TTS), a music player
+with song requests and channel point rewards, overlays, and a phone remote that works on mobile data. Made for OBS. **Streamer.bot is optional** (the setup can install and connect it for you).
+
+[![Download](https://img.shields.io/github/v/release/infernoxc/ixc-streamer?label=download&color=e3141e)](https://github.com/infernoxc/ixc-streamer/releases/latest)
+[![CI](https://github.com/infernoxc/ixc-streamer/actions/workflows/ci.yml/badge.svg)](https://github.com/infernoxc/ixc-streamer/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-e3141e.svg)](LICENSE)
+![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
+![OBS Studio](https://img.shields.io/badge/OBS%20Studio-30%2B-302E31)
 
 ## Screenshots
 Screens below use sample data (made by the automated tests), not a real channel.
